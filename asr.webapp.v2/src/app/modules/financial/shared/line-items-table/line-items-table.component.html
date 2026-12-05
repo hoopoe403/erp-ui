@@ -68,7 +68,7 @@
                     </app-lookup-select>
                 </td>
                 <td [class.cell-invalid]="isFieldMissing(lineGroup, 'unitId')">
-                    <!-- A raw material line's units come from its goods' own definition, so no quick-add there. -->
+                    <!-- An item line's units come from its goods' own definition, so no quick-add there. -->
                     <app-lookup-select formControlName="unitId" [options]="getUnitOptions(lineGroup)" idKey="id"
                         codeKey="code" nameKey="name" placeholder="Unit..." [showAddOption]="!hasGoodsUnits(lineGroup)"
                         addOptionLabel="+ Add new unit" (addRequested)="onAddUnit($event, i)">

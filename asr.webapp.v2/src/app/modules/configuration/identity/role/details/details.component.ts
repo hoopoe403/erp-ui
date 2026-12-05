@@ -230,10 +230,14 @@ export class RoleDetailsComponent implements OnInit, OnDestroy {
             this.getMenus(),
             this.getUsers(),
             this.getAccess(),
-        ).subscribe(res => {
-            this.setForkJoinValues(res);
-            this.isLoading = false;
-            this.cdr.detectChanges();
+        ).subscribe({
+            next: res => {
+                this.setForkJoinValues(res);
+                this.isLoading = false;
+                this.cdr.detectChanges();
+            },
+            // never leave the form spinning silently - one failed list stops loading and says why
+            error: (err) => this.showResult(false, RoleService.errorDetail(err) || 'Could not load the menus, users and accesses')
         });
 
     }
@@ -245,11 +249,14 @@ export class RoleDetailsComponent implements OnInit, OnDestroy {
             this.getMenus(),
             this.getUsers(),
             this.getAccess(),
-        ).subscribe(res => {
-            this.setForkJoinValuesInEditMode(res);
-            this.isLoading = false;
-            this.setFormValues();
-            this.cdr.detectChanges();
+        ).subscribe({
+            error: (err) => this.showResult(false, RoleService.errorDetail(err) || 'Could not load the role'),
+            next: res => {
+                this.setForkJoinValuesInEditMode(res);
+                this.isLoading = false;
+                this.setFormValues();
+                this.cdr.detectChanges();
+            }
         });
 
     }
@@ -263,17 +270,21 @@ export class RoleDetailsComponent implements OnInit, OnDestroy {
         }); */
     }
 
+    // erp-be returns plain resources/arrays now (no {succeed, data} envelope)
     private setForkJoinValues(values: Array<any>): void {
-        this.menus = this.filteredMenus = values[0].data;
-        this.users = this.filteredUsers = values[1].data;
-        this.access = this.filteredAccess = values[2].data;
+        this.menus = this.filteredMenus = values[0] || [];
+        this.users = this.filteredUsers = values[1] || [];
+        this.access = this.filteredAccess = values[2] || [];
     }
 
     private setForkJoinValuesInEditMode(values: Array<any>): void {
-        this.roleInfo = values[0].data;
-        this.menus = this.filteredMenus = values[1].data;
-        this.users = this.filteredUsers = values[2].data;
-        this.access = this.filteredAccess = values[3].data;
+        this.roleInfo = values[0];
+        this.roleInfo.menuIdList = this.roleInfo.menuIdList || [];
+        this.roleInfo.accessIdList = this.roleInfo.accessIdList || [];
+        this.roleInfo.userIdList = this.roleInfo.userIdList || [];
+        this.menus = this.filteredMenus = values[1] || [];
+        this.users = this.filteredUsers = values[2] || [];
+        this.access = this.filteredAccess = values[3] || [];
         this.titleInfo = this.roleInfo.roleName.concat('-').concat(this.roleInfo.roleCode);
         for (let index = 0; index < this.roleInfo.menuIdList.length; index++) {
             this.setMenuAssignementTypeAndRoleName(this.roleInfo.menuIdList[index], 'Role');
@@ -368,30 +379,32 @@ export class RoleDetailsComponent implements OnInit, OnDestroy {
     private create() {
         this.dismissAlert('successMessage');
         this.dismissAlert('errorMessage');
-        this.service.create(this.roleInfo).subscribe(res => {
-            this.isLoading = false;
-            this._result.succeed = res.succeed;
-            this._result.message = res.message;
-            if (this._result.succeed)
-                this.showAlert('successMessage');
-            else
-                this.showAlert('errorMessage');
-            this.cdr.detectChanges();
+        this.service.create(this.roleInfo).subscribe({
+            next: (saved) => {
+                // from now on the form edits the role it just created
+                this.roleInfo.roleId = saved.roleId;
+                this.pageType = 'edit';
+                this.showResult(true, 'The role was saved');
+            },
+            error: (err) => this.showResult(false, RoleService.errorDetail(err) || 'Could not save the role')
         });
     }
 
     private edit() {
-
-        this.service.edit(this.roleInfo).subscribe(res => {
-            this.isLoading = false;
-            this._result.succeed = res.succeed;
-            this._result.message = res.message;
-            if (this._result.succeed)
-                this.showAlert('successMessage');
-            else
-                this.showAlert('errorMessage');
-            this.cdr.detectChanges();
+        this.dismissAlert('successMessage');
+        this.dismissAlert('errorMessage');
+        this.service.edit(this.roleInfo).subscribe({
+            next: () => this.showResult(true, 'The role was saved'),
+            error: (err) => this.showResult(false, RoleService.errorDetail(err) || 'Could not save the role')
         });
+    }
+
+    private showResult(succeed: boolean, message: string) {
+        this.isLoading = false;
+        this._result.succeed = succeed;
+        this._result.message = message;
+        this.showAlert(succeed ? 'successMessage' : 'errorMessage');
+        this.cdr.detectChanges();
     }
 
 
@@ -423,6 +436,8 @@ export class RoleDetailsComponent implements OnInit, OnDestroy {
 
     private setAccessAssignementTypeAndRoleName(accessId: number, assignmentType: string) {
         const index = this.access.findIndex(x => x.accessId === accessId);
+        if (index === -1)   // no longer active - not in the list
+            return;
         this.access[index].assignmentType = assignmentType;
     }
 
@@ -455,6 +470,8 @@ export class RoleDetailsComponent implements OnInit, OnDestroy {
 
     private setMenuAssignementTypeAndRoleName(menuId: number, assignmentType: string) {
         const index = this.menus.findIndex(x => x.id === menuId);
+        if (index === -1)   // no longer active - not in the list
+            return;
         this.menus[index].assignmentType = assignmentType;
     }
     toggleAllUsers(): void {
@@ -484,6 +501,8 @@ export class RoleDetailsComponent implements OnInit, OnDestroy {
     }
     private setUserAssignementTypeAndRoleName(userId: number, assignmentType: string) {
         const index = this.users.findIndex(x => x.userId === userId);
+        if (index === -1)   // an inactive user - not in the list of active users
+            return;
         this.users[index].assignmentType = assignmentType;
     }
 

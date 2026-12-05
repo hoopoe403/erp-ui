@@ -1,0 +1,124 @@
+<!-- Main -->
+<div class="absolute inset-0 flex flex-col min-w-0 overflow-hidden">
+    <div
+        class="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between sm:px-3 bg-card dark:bg-transparent">
+        <!-- Title -->
+        <div
+            class="flex flex-col sm:flex-row flex-0 sm:items-center sm:justify-between p-3 sm:px-10 bg-card dark:bg-transparent">
+            <div class="flex-1 min-w-0">
+                <!-- Breadcrumbs -->
+                <div class="flex flex-wrap items-center font-medium">
+                    <div class="flex items-center ml-1 whitespace-nowrap">
+                        <!-- Absolute link: after Register the page switches to edit mode while the URL stays /details -->
+                        <a [routerLink]="['/configuration/organization/branch']" style="cursor: pointer;"
+                            class="whitespace-nowrap text-primary-500">Branches</a>
+                    </div>
+                    <div class="flex items-center ml-1 whitespace-nowrap">
+                        <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'">
+                        </mat-icon>
+                        {{titleInfo}}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex-auto px-6 py-3" fuseScrollbar>
+        <mat-tab-group>
+            <mat-tab label="Information">
+                <form [formGroup]="frmBranch" class="flex rounded-b-md rounded-tr-md flex-col px-8 py-4 bg-card shadow">
+                    <div class="h-2">
+                        <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
+                    </div>
+                    <div class="flex flex-col md:flex-row w-full items-center flex-wrap content-center">
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Organization</mat-label>
+                            <mat-select required placeholder="Organization" formControlName="organizationId">
+                                <mat-option *ngFor="let org of organizations" [value]="org.organizationId">{{org.organizationName}}
+                                </mat-option>
+                            </mat-select>
+                            <mat-error>Organization is required!</mat-error>
+                        </mat-form-field>
+
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Status</mat-label>
+                            <mat-select required placeholder="Status" formControlName="status">
+                                <mat-option *ngFor="let status of statuses" [value]="status.statusId">
+                                    {{status.statusDescription}}</mat-option>
+                            </mat-select>
+                            <mat-error>Status is required!</mat-error>
+                        </mat-form-field>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row w-full items-center flex-wrap content-center">
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Code</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="branchCode" type="number" min="0">
+                            <mat-hint>Leave empty to get the next code</mat-hint>
+                            <mat-error>Code must be a positive number</mat-error>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Name</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="branchName" required maxlength="200">
+                            <mat-error>Name is required!</mat-error>
+                        </mat-form-field>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row w-full items-center flex-wrap content-center">
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Phones</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="phones">
+                            <mat-hint>Separate several with commas</mat-hint>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Faxes</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="faxes">
+                            <mat-hint>Separate several with commas</mat-hint>
+                        </mat-form-field>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row w-full items-center flex-wrap content-center">
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Emails</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="emails">
+                            <mat-hint>Separate several with commas</mat-hint>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Websites</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="websites">
+                            <mat-hint>Separate several with commas</mat-hint>
+                        </mat-form-field>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row w-full items-center flex-wrap content-center">
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Postal Code</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="postalCode" maxlength="500">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="md:w-1/2 w-full px-3">
+                            <mat-label>Address</mat-label>
+                            <input spellcheck="false" [autocomplete]="'off'" matInput formControlName="address" maxlength="500">
+                        </mat-form-field>
+                    </div>
+
+                    <div class="w-full mt-6" style="display: flex; align-items: center; place-content: center">
+                        <button class="mr-1" mat-flat-button color="primary" [disabled]="isLoading || actionDisable"
+                            (click)="save()">{{pageType === 'new' ? 'Register' : 'Update'}}</button>
+                    </div>
+                    <div class="flex items-center flex-wrap content-center w-full py-2">
+                        <div class="w-auto h-auto min-h-15 m-auto">
+                            <fuse-alert *ngIf="_result.message" [appearance]="'soft'" [dismissible]="true"
+                                [dismissed]="true" [name]="'successMessage'" [type]="'success'">
+                                <b>Result: </b> {{_result.message}}.
+                            </fuse-alert>
+                            <fuse-alert *ngIf="_result.message" [appearance]="'soft'" [dismissible]="true"
+                                [dismissed]="true" [name]="'errorMessage'" [type]="'error'">
+                                <b>Result: </b> {{_result.message}}.
+                            </fuse-alert>
+                        </div>
+                    </div>
+                </form>
+            </mat-tab>
+        </mat-tab-group>
+    </div>
+</div>

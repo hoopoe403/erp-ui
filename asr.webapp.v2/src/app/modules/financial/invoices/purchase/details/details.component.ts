@@ -68,9 +68,9 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
     reviewers: PurchaseInvoiceReviewer[] = [];
     units: UnitOption[] = [];
     unitOptions: LookupOption[] = [];
-    /** Goods for 'IT' lines - "Raw Material" in the UI. */
+    /** Goods for 'IT' lines - "Item" in the UI. */
     goods: GoodsOption[] = [];
-    rawMaterialOptions: LookupOption[] = [];
+    itemOptions: LookupOption[] = [];
     /** Each picked goods' own units (primary first), keyed by goods id - fetched once per goods. */
     goodsUnitOptions: { [goodsId: number]: LookupOption[] } = {};
     paymentTypes: PaymentTypeOption[] = [];
@@ -224,7 +224,7 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
         });
         this._goodsLookupService.getGoods().subscribe((v) => {
             this.goods = v;
-            this.rawMaterialOptions = v.map((g) => ({ id: g.goodsId, code: g.goodsCode, name: g.goodsName }));
+            this.itemOptions = v.map((g) => ({ id: g.goodsId, code: g.goodsCode, name: g.goodsName }));
             this.cdr.detectChanges();
         });
         this._paymentTypeLookupService.getPaymentTypes().subscribe((v) => {
@@ -690,11 +690,11 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
         );
     }
 
-    /** Picking a raw material sets the line's unit to that goods' primary unit (e.g. gram); its
+    /** Picking an item sets the line's unit to that goods' primary unit (e.g. gram); its
      *  other units (e.g. kilo) stay selectable in the dropdown. */
     private _applyPrimaryUnit(goodsId: number, group: FormGroup): void {
         this._loadGoodsUnits(goodsId).subscribe((units) => {
-            // The user may have picked another raw material while this was loading.
+            // The user may have picked another item while this was loading.
             if (group.controls['accountId'].value !== goodsId) {
                 return;
             }
@@ -804,7 +804,7 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
         });
         if (!linesValid) {
             this._result.succeed = false;
-            this._result.message = "Each line needs an account, fixed asset or raw material, a quantity greater than zero, and a valid unit price";
+            this._result.message = "Each line needs an account, fixed asset or item, a quantity greater than zero, and a valid unit price";
             this.showAlert('errorMessage');
             return false;
         }
@@ -931,7 +931,7 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
         this.reviewValidationAttempted = true;
         if (!this._hasValidLinesForReview()) {
             this._result.succeed = false;
-            this._result.message = 'Each line (except Cost Center) needs an account, fixed asset or raw material, a description, VAT group, VAT product group, unit, a quantity greater than zero, and a valid unit price before sending for review';
+            this._result.message = 'Each line (except Cost Center) needs an account, fixed asset or item, a description, VAT group, VAT product group, unit, a quantity greater than zero, and a valid unit price before sending for review';
             this.showAlert('errorMessage');
             this.cdr.detectChanges();
             return;
@@ -1205,7 +1205,7 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
         this.reviewValidationAttempted = true;
         if (!this._hasValidLinesForReview()) {
             this._result.succeed = false;
-            this._result.message = 'Each line (except Cost Center) needs an account, fixed asset or raw material, a description, VAT group, VAT product group, unit, a quantity greater than zero, and a valid unit price before posting';
+            this._result.message = 'Each line (except Cost Center) needs an account, fixed asset or item, a description, VAT group, VAT product group, unit, a quantity greater than zero, and a valid unit price before posting';
             this.showAlert('errorMessage');
             this.cdr.detectChanges();
             return;

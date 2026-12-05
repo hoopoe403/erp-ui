@@ -15,12 +15,14 @@ import { ShortcutsModule } from 'app/layout/common/shortcuts/shortcuts.module';
 import { UserModule } from 'app/layout/common/user/user.module';
 import { SharedModule } from 'app/shared/shared.module';
 import { ModernLayoutComponent } from 'app/layout/layouts/horizontal/modern/modern.component';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 
 @NgModule({
     declarations: [
         ModernLayoutComponent
     ],
     imports     : [
+        AppLogoModule,
         HttpClientModule,
         RouterModule,
         MatButtonModule,

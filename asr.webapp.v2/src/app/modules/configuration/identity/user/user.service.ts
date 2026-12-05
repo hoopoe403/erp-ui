@@ -2,7 +2,9 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { filter, map, switchMap, take, tap } from 'rxjs/operators';
-import { User } from 'app/modules/configuration/identity/user/user.types';
+import { User, UserList } from 'app/modules/configuration/identity/user/user.types';
+import { Access, Menu } from 'app/modules/configuration/identity/identity.types';
+import { Role } from 'app/modules/configuration/identity/role/role.types';
 import { ApiHelperService } from 'environments/api-helper.service';
 import { each } from 'lodash';
 import { Paging } from 'app/core/type/paging/paging.type';
@@ -55,13 +57,19 @@ export class UserService {
     /**
      * Get users
      */
-    getUsers(userInfo: any): Observable<any> {
-        return this._httpClient.post<any[]>(ApiHelperService.BASE_URL + this.url + 'findByObj', userInfo).pipe(
-            tap((users) => {
-                this._pagination.next(users.data.page);
-                this._users.next(users.data.users);
+    getUsers(userInfo: any): Observable<UserList> {
+        return this._httpClient.post<UserList>(ApiHelperService.BASE_URL + this.url + 'findByObj', userInfo).pipe(
+            tap((list) => {
+                this._pagination.next(list.page);
+                this._users.next(list.users);
             })
         );
+    }
+
+    /** The readable text of a failed call - the RFC 7807 `detail`, or null when there is none. */
+    static errorDetail(error: any): string | null {
+        const detail = error && error.error && error.error.detail;
+        return typeof detail === 'string' && detail ? detail : null;
     }
 
     /**
@@ -82,18 +90,9 @@ export class UserService {
     /**
      * Get user by id
      */
-    getUser(id: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + id).pipe(
-            map((contractor) => {
-                return contractor;
-            }),
-            switchMap((contractor) => {
-                if (!contractor) {
-                    return throwError("Could not found course with id of " + id + "!");
-                }
-                return of(contractor);
-            })
-        );
+    /** The user with its active role, menu and access ids; 404 is a real HTTP error. */
+    getUser(id: number): Observable<User> {
+        return this._httpClient.get<User>(ApiHelperService.BASE_URL + this.url + id);
     }
 
     addToUserList(user: User) {
@@ -110,82 +109,33 @@ export class UserService {
         );
     }
 
-    create(user: User): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'create', user).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
+    /** 201 with the stored user (its generated code, statuses, ...); a failure is an HTTP error with a `detail`. */
+    create(user: User): Observable<User> {
+        return this._httpClient.post<User>(ApiHelperService.BASE_URL + this.url + 'create', user);
     }
 
-    edit(user: User): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'edit', user).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
+    edit(user: User): Observable<User> {
+        return this._httpClient.post<User>(ApiHelperService.BASE_URL + this.url + 'edit', user);
     }
 
-    getRoles(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/role').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The active roles, for the role list (roleId, roleCode, roleName). */
+    getRoles(): Observable<Role[]> {
+        return this._httpClient.get<Role[]>(ApiHelperService.BASE_URL + 'configuration/identity/role/drp/list');
     }
 
-    getMenus(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/menu').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The active menus, in display order (id, code, title, link). */
+    getMenus(): Observable<Menu[]> {
+        return this._httpClient.get<Menu[]>(ApiHelperService.BASE_URL + 'configuration/identity/menu/drp/list');
     }
 
-    getAccess(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/access').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The active accesses, each with its menu (accessId, accessName, menuId). */
+    getAccess(): Observable<Access[]> {
+        return this._httpClient.get<Access[]>(ApiHelperService.BASE_URL + 'configuration/identity/access/drp/list');
     }
 
-    getRoleInfo(id: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/roleInfo/' + id).pipe(
-            map((contractor) => {
-                return contractor;
-            }),
-            switchMap((contractor) => {
-                if (!contractor) {
-                    return throwError("Could not found course with id of " + id + "!");
-                }
-                return of(contractor);
-            })
-        );
+    /** A role with its active menu, access and user ids - what choosing a role in the form adds. */
+    getRoleInfo(id: number): Observable<Role> {
+        return this._httpClient.get<Role>(ApiHelperService.BASE_URL + 'configuration/identity/role/' + id);
     }
 
     getViewColumns(column: UserColumn): any {

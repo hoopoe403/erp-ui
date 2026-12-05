@@ -113,15 +113,44 @@
                             </mat-tab>
                             <mat-tab label="Logo">
 
-                                <form [formGroup]="frmFileUploader"
-                                    class="flex flex-col p-8 pb-4 bg-card rounded-2xl shadow overflow-hidden">
-                                    <div class="flex flex-col gt-xs:flex-row">
-
-
-
+                                <div class="flex flex-col p-8 pb-4 bg-card rounded-2xl shadow overflow-hidden">
+                                    <div *ngIf="!(Id > 0)" class="text-secondary">
+                                        Save the organization first, then upload its logo.
                                     </div>
 
-                                </form>
+                                    <div *ngIf="Id > 0" class="flex flex-col sm:flex-row sm:items-center gap-8">
+                                        <!-- Preview: the chosen file, else the current logo -->
+                                        <div class="flex items-center justify-center w-48 h-32 rounded-lg border bg-gray-50 dark:bg-gray-800">
+                                            <img *ngIf="logoPreviewUrl" class="max-w-full max-h-full object-contain"
+                                                [src]="logoPreviewUrl" alt="Organization logo">
+                                            <span *ngIf="!logoPreviewUrl" class="text-secondary text-sm">No logo</span>
+                                        </div>
+
+                                        <div class="flex flex-col gap-3">
+                                            <div class="text-secondary text-sm">
+                                                PNG or JPEG, at most 500 KB. A transparent PNG looks best.
+                                                <span *ngIf="organization.isBeneficiary">This logo is shown at the top left of the app.</span>
+                                            </div>
+                                            <input #logoInput type="file" class="hidden" accept="image/png,image/jpeg"
+                                                (change)="onLogoSelected(logoInput.files); logoInput.value = ''">
+                                            <div class="flex gap-3">
+                                                <button mat-stroked-button type="button" (click)="logoInput.click()">
+                                                    <mat-icon [svgIcon]="'heroicons_outline:photograph'"></mat-icon>
+                                                    <span class="ml-2">Choose file</span>
+                                                </button>
+                                                <button mat-flat-button color="primary" type="button"
+                                                    [disabled]="!selectedFile || isUploadingLogo" (click)="uploadLogo()">
+                                                    Upload
+                                                </button>
+                                            </div>
+                                            <div *ngIf="selectedFile" class="text-sm">{{selectedFile.name}}</div>
+                                            <div *ngIf="logoMessage" class="text-sm"
+                                                [ngClass]="logoMessageIsError ? 'text-warn' : 'text-green-600'">
+                                                {{logoMessage}}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </mat-tab>
 
 

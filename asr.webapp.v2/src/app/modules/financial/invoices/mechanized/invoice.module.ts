@@ -33,6 +33,7 @@ import { MatSnackBarModule } from "@angular/material/snack-bar";
 import { MenuBottonComponent } from './details/menu-botton/menu-botton.component';
 import { DecimalPipe } from '@angular/common';
 import { ExcelService } from '../../../../shared/excel/excel.service';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 @NgModule({
     declarations: [
         InvoiceComponent,
@@ -41,6 +42,7 @@ import { ExcelService } from '../../../../shared/excel/excel.service';
         MenuBottonComponent,
     ],
     imports: [
+        AppLogoModule,
         MatSnackBarModule,
         MatCheckboxModule,
         MatTreeModule,

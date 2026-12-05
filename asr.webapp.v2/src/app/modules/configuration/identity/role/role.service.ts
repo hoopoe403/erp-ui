@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { filter, map, switchMap, take, tap } from 'rxjs/operators';
-import { Role } from 'app/modules/configuration/identity/role/role.types';
+import { Role, RoleList } from 'app/modules/configuration/identity/role/role.types';
 import { ApiHelperService } from 'environments/api-helper.service';
 import { each } from 'lodash';
 import { Paging } from 'app/core/type/paging/paging.type';
@@ -54,13 +54,19 @@ export class RoleService {
     /**
      * Get roles
      */
-    getRoles(roleInfo: any): Observable<any> {
-        return this._httpClient.post<any[]>(ApiHelperService.BASE_URL + this.url + 'findByObj', roleInfo).pipe(
-            tap((roles) => {
-                this._pagination.next(roles.data.page);
-                this._roles.next(roles.data.roles);
+    getRoles(roleInfo: any): Observable<RoleList> {
+        return this._httpClient.post<RoleList>(ApiHelperService.BASE_URL + this.url + 'findByObj', roleInfo).pipe(
+            tap((list) => {
+                this._pagination.next(list.page);
+                this._roles.next(list.roles);
             })
         );
+    }
+
+    /** The readable text of a failed call - the RFC 7807 `detail`, or null when there is none. */
+    static errorDetail(error: any): string | null {
+        const detail = error && error.error && error.error.detail;
+        return typeof detail === 'string' && detail ? detail : null;
     }
 
     /**
@@ -81,18 +87,9 @@ export class RoleService {
     /**
      * Get role by id
      */
-    getRole(id: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + id).pipe(
-            map((contractor) => {
-                return contractor;
-            }),
-            switchMap((contractor) => {
-                if (!contractor) {
-                    return throwError("Could not found course with id of " + id + "!");
-                }
-                return of(contractor);
-            })
-        );
+    /** The role with its active user, menu and access ids; 404 is a real HTTP error. */
+    getRole(id: number): Observable<Role> {
+        return this._httpClient.get<Role>(ApiHelperService.BASE_URL + this.url + id);
     }
 
     addToRoleList(role: Role) {
@@ -109,82 +106,33 @@ export class RoleService {
         );
     }
 
-    create(role: Role): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'create', role).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
+    /** 201 with the stored role; a failure (duplicate code/name, access without its menu, ...) is an HTTP error with a `detail`. */
+    create(role: Role): Observable<Role> {
+        return this._httpClient.post<Role>(ApiHelperService.BASE_URL + this.url + 'create', role);
     }
 
-    edit(role: Role): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'edit', role).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
+    edit(role: Role): Observable<Role> {
+        return this._httpClient.post<Role>(ApiHelperService.BASE_URL + this.url + 'edit', role);
     }
 
-    getUsers(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/user').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The active users, for the role's member list (userId, username, firstName, lastName). */
+    getUsers(): Observable<any[]> {
+        return this._httpClient.get<any[]>(ApiHelperService.BASE_URL + 'configuration/identity/user/drp/list');
     }
 
-    getMenus(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/menu').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The active menus, in display order (id, code, title, link). */
+    getMenus(): Observable<any[]> {
+        return this._httpClient.get<any[]>(ApiHelperService.BASE_URL + 'configuration/identity/menu/drp/list');
     }
 
-    getAccess(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/access').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The active accesses, each with its menu (accessId, accessName, menuId). */
+    getAccess(): Observable<any[]> {
+        return this._httpClient.get<any[]>(ApiHelperService.BASE_URL + 'configuration/identity/access/drp/list');
     }
 
-    getRoleInfo(id: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/roleInfo/' + id).pipe(
-            map((contractor) => {
-                return contractor;
-            }),
-            switchMap((contractor) => {
-                if (!contractor) {
-                    return throwError("Could not found course with id of " + id + "!");
-                }
-                return of(contractor);
-            })
-        );
+    /** Same as getRole - kept for callers of the old name. */
+    getRoleInfo(id: number): Observable<Role> {
+        return this.getRole(id);
     }
 
 

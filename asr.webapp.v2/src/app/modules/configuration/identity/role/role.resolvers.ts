@@ -8,7 +8,7 @@ import {
 import { Observable, throwError } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { RoleService } from "app/modules/configuration/identity/role/role.service";
-import { Role } from "app/modules/configuration/identity/role/role.types";
+import { Role, RoleList } from "app/modules/configuration/identity/role/role.types";
 import { Paging } from "app/core/type/paging/paging.type";
 
 @Injectable({
@@ -33,7 +33,7 @@ export class RoleResolver implements Resolve<any> {
   resolve(
     route: ActivatedRouteSnapshot,
     state: RouterStateSnapshot
-  ): Observable<Role[]> {
+  ): Observable<RoleList> {
     let pagination: Paging = new Paging();
     pagination.flag = true;
     pagination.length = 0;

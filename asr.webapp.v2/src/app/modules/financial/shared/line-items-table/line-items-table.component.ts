@@ -33,19 +33,19 @@ export interface LineTypeOption {
 
 /** Purchase Invoice's line types (the default, unless a caller overrides
  *  `lineTypes`) - a purchase invoice line posts to a G/L account, capitalizes
- *  a Fixed Asset, or buys a Raw Material (an 'IT' item line, picked from
+ *  a Fixed Asset, or buys an Item (an 'IT' item line, picked from
  *  `itemOptions`). */
 const DEFAULT_LINE_TYPES: LineTypeOption[] = [
     { value: 'GL', label: 'G/L Account' },
     { value: 'FA', label: 'Fixed Asset' },
-    { value: 'IT', label: 'Raw Material' },
+    { value: 'IT', label: 'Item' },
 ];
 
 /**
  * Reusable accounting line-items table (an "Account/Item" column whose picker
  * swaps by line type, Cost Center, Description, VAT Posting Group / VAT
  * Product Posting Group, Qty, Unit, Unit Price, Net Amount, Gross Amount).
- * Built for Purchase Invoice first (G/L Account, Fixed Asset or Raw Material), now also used
+ * Built for Purchase Invoice first (G/L Account, Fixed Asset or Item), now also used
  * by Sales Invoice (G/L Account or Item - see `lineTypes`/`itemOptions`
  * below) - it only needs a `FormArray` of row `FormGroup`s (each with the
  * fields above) and the lookup option lists.
@@ -66,20 +66,20 @@ export class LineItemsTableComponent implements OnInit, OnDestroy {
     @Input() linesFormArray: FormArray;
     /** The "Type" column's options, and which options list (see
      *  getAccountOptions()) each value's "Account/Item" picker uses. Defaults
-     *  to Purchase Invoice's G/L Account / Fixed Asset / Raw Material; Sales Invoice
+     *  to Purchase Invoice's G/L Account / Fixed Asset / Item; Sales Invoice
      *  passes G/L Account / Item instead - see sales details.component.html. */
     @Input() lineTypes: LineTypeOption[] = DEFAULT_LINE_TYPES;
     @Input() glAccountOptions: LookupOption[] = [];
     @Input() fixedAssetOptions: LookupOption[] = [];
     /** 'IT' lines' picker options (inventory Goods) - Sales Invoice's Item,
-     *  Purchase Invoice's Raw Material. See getAccountOptions(). */
+     *  Purchase Invoice's Item. See getAccountOptions(). */
     @Input() itemOptions: LookupOption[] = [];
     @Input() costCenters: CostCenterOption[] = [];
     @Input() vatPostingGroups: VatGroupOption[] = [];
     @Input() vatProductPostingGroups: VatGroupOption[] = [];
     @Input() unitOptions: LookupOption[] = [];
     /** When set, an 'IT' line's Unit dropdown only offers its goods' own units, keyed by goods id
-     *  (the line's accountId) - Purchase Invoice's Raw Material. Left null, item lines use
+     *  (the line's accountId) - Purchase Invoice's Item. Left null, item lines use
      *  `unitOptions` like any other line. Replaced, never mutated, so OnPush sees new entries. */
     @Input() goodsUnitOptions: { [goodsId: number]: LookupOption[] } | null = null;
     @Input() currencyAbbreviation = '';

@@ -39,6 +39,7 @@ import { DetailsProductListComponent } from 'app/modules/sales/document/details/
 import { DetailsInvoiceComponent } from 'app/modules/sales/document/details/invoice/invoice.component';
 import { MatRadioModule } from '@angular/material/radio';
 import { ExcelService } from 'app/shared/excel/excel.service';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 @NgModule({
     declarations: [
         DocumentDetailsComponent,
@@ -51,7 +52,8 @@ import { ExcelService } from 'app/shared/excel/excel.service';
         PaymentComponent,
         PaymentDialogComponent
     ],
-    imports: [MatRadioModule,
+    imports: [
+        AppLogoModule,MatRadioModule,
         MatCheckboxModule,
         MatTreeModule,
         NgxMatSelectSearchModule,

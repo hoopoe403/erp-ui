@@ -35,6 +35,7 @@ import { ProductInventoryDetailDialogComponent } from './details/dialog/product-
 import { InventorySummaryDialogComponent } from './report-summary/dialog/summary-dialog.component';
 import { ProductInventoryDetailDialogService } from './details/product-inventory-detail-dialog.service';
 import { SummaryDialogService } from './report-summary/summary-dialog.service';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 @NgModule({
     declarations: [
         ProductInventoryComponent,
@@ -43,6 +44,7 @@ import { SummaryDialogService } from './report-summary/summary-dialog.service';
         InventorySummaryDialogComponent
     ],
     imports: [
+        AppLogoModule,
         MatSnackBarModule,
         MatCheckboxModule,
         MatTreeModule,

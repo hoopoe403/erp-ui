@@ -149,22 +149,12 @@
             {{selectedUser.firstName}} {{selectedUser.lastName}}
         </h4>
         <div class="flex flex-col mb-1">
-            <span class="text-gray-400 text-sm">Creator User Name</span>
-            <p>{{ selectedUser.registerUserName }}</p>
-        </div>
-        <div class="flex flex-col mb-1">
-            <span class="text-gray-400 text-sm">Creator IP</span>
-            <p class="text-gray-900">{{ selectedUser.clientIP }}</p>
+            <span class="text-gray-400 text-sm">Last Changed By</span>
+            <p>{{ selectedUser.userFullName }}</p>
         </div>
         <div class="flex flex-col mb-1">
             <span class="text-gray-400 text-sm">Update Date & time</span>
-            <p class="text-gray-900">
-                {{
-                selectedUser.localChangeDate +
-                " " +
-                selectedUser.localChangeTime
-                }}
-            </p>
+            <p class="text-gray-900">{{ selectedUser.changeDate | date:'yyyy/MM/dd HH:mm' }}</p>
         </div>
     </div>
 </mat-menu>

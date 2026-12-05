@@ -11,12 +11,14 @@ import { FuseAlertModule } from '@fuse/components/alert';
 import { SharedModule } from 'app/shared/shared.module';
 import { AuthSignUpComponent } from 'app/modules/auth/sign-up/sign-up.component';
 import { authSignupRoutes } from 'app/modules/auth/sign-up/sign-up.routing';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 
 @NgModule({
     declarations: [
         AuthSignUpComponent
     ],
     imports     : [
+        AppLogoModule,
         RouterModule.forChild(authSignupRoutes),
         MatButtonModule,
         MatCheckboxModule,

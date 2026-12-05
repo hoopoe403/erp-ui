@@ -32,6 +32,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { ExcelService } from '../../../shared/excel/excel.service';
 import { DecimalPipe } from '@angular/common';
 import { MatSnackBarModule } from "@angular/material/snack-bar";
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 @NgModule({ 
     declarations: [
         ShippedConfirmationComponent,
@@ -39,6 +40,7 @@ import { MatSnackBarModule } from "@angular/material/snack-bar";
         ShipedConfirmationDetailsComponent,
     ],
     imports: [
+        AppLogoModule,
         MatSnackBarModule,
         MatCheckboxModule,
         MatTreeModule,

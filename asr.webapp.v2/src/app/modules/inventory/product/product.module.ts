@@ -23,6 +23,7 @@ import { FuseConfirmationModule } from '@fuse/services/confirmation';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { NgxPrintModule } from 'ngx-print';
 import { SharedModule } from 'app/shared/shared.module';
+import { UnitPropertiesDialogModule } from 'app/modules/configuration/shared/unit-properties-dialog/unit-properties-dialog.module';
 import { ProductRoutes } from './product.routing';
 import { ProductComponent } from './product.component';
 import { ProductListComponent } from './list/list.component';
@@ -62,7 +63,8 @@ import { BrandDialogComponent } from './brand-dialog/brand-dialog.component';
         FuseDrawerModule,
         FuseScrollbarModule,
         FuseConfirmationModule,
-        SharedModule
+        SharedModule,
+        UnitPropertiesDialogModule
     ]
 })
 export class InventoryProductModule {

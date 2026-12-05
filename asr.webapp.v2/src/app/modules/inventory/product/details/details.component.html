@@ -114,6 +114,13 @@
                         </div>
                     </div>
 
+                    <!-- Units: optional; one primary unit, the others with a conversion rate to it -->
+                    <div class="flex flex-col px-8 py-6 bg-card shadow rounded-2xl">
+                        <div class="text-lg font-semibold mb-4">{{ t('inventory.units') }}</div>
+                        <app-unit-editor [units]="unitList" [loadUnits]="loadUnits" (unitsChange)="onUnitsChange($event)">
+                        </app-unit-editor>
+                    </div>
+
                     <!-- Attributes of the main category -->
                     <div class="flex flex-col px-8 py-6 bg-card shadow rounded-2xl">
                         <div class="flex items-center justify-between mb-1">

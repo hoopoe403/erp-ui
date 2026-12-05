@@ -10,12 +10,14 @@ import { FuseAlertModule } from '@fuse/components/alert';
 import { SharedModule } from 'app/shared/shared.module';
 import { AuthUnlockSessionComponent } from 'app/modules/auth/unlock-session/unlock-session.component';
 import { authUnlockSessionRoutes } from 'app/modules/auth/unlock-session/unlock-session.routing';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 
 @NgModule({
     declarations: [
         AuthUnlockSessionComponent
     ],
     imports     : [
+        AppLogoModule,
         RouterModule.forChild(authUnlockSessionRoutes),
         MatButtonModule,
         MatFormFieldModule,

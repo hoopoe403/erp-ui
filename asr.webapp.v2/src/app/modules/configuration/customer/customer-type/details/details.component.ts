@@ -75,15 +75,17 @@ export class CustomerTypeDetailsComponent implements OnInit, OnDestroy {
         this.isLoading = true;
         forkJoin(
             this.getCustomerType(id),
-        ).subscribe(res => {
-            this.setForkJoinValuesInEditMode(res);
+        ).subscribe({
+            next: res => this.setForkJoinValuesInEditMode(res),
+            error: (err) => this.showResult(false, CustomerTypeService.errorDetail(err) || 'Could not load the customer type')
         });
 
     }
-   
 
+
+    // erp-be returns the customer type itself now (no {succeed, data} envelope)
     private setForkJoinValuesInEditMode(values: Array<any>): void {
-        this.customerTypeInfo = values[0].data;
+        this.customerTypeInfo = values[0];
         this.titleInfo = this.customerTypeInfo.customerTypeName.toString()
         this.frmCustomerType.controls['code'].setValue(this.customerTypeInfo.customerTypeCode)
         this.frmCustomerType.controls['name'].setValue(this.customerTypeInfo.customerTypeName)
@@ -132,17 +134,19 @@ export class CustomerTypeDetailsComponent implements OnInit, OnDestroy {
         this.dismissAlert('errorMessage');
         this.isLoading = true;
         this.actionDisable = true;
-        this.service.create(this.customerTypeInfo).subscribe(res => {
-            this.isLoading = false;
-            this._result.succeed = res.succeed;
-            this._result.message = res.message;
-            if (this._result.succeed)
-                this.showAlert('successMessage');
-            else {
+        this.service.create(this.customerTypeInfo).subscribe({
+            next: (saved) => {
+                // from now on the form edits the type it just created
+                this.customerTypeInfo.customerTypeId = saved.customerTypeId;
+                this.id = saved.customerTypeId;
+                this.pageType = 'edit';
                 this.actionDisable = false;
-                this.showAlert('errorMessage');
+                this.showResult(true, 'The customer type was saved');
+            },
+            error: (err) => {
+                this.actionDisable = false;
+                this.showResult(false, CustomerTypeService.errorDetail(err) || 'Could not save the customer type');
             }
-            this.cdr.detectChanges();
         });
     }
 
@@ -151,17 +155,24 @@ export class CustomerTypeDetailsComponent implements OnInit, OnDestroy {
         this.dismissAlert('errorMessage');
         this.isLoading = true;
         this.actionDisable = true;
-        this.service.edit(this.customerTypeInfo).subscribe(res => {
-            this.isLoading = false;
-            this.actionDisable = false;
-            this._result.succeed = res.succeed;
-            this._result.message = res.message;
-            if (this._result.succeed)
-                this.showAlert('successMessage');
-            else
-                this.showAlert('errorMessage');
-            this.cdr.detectChanges();
+        this.service.edit(this.customerTypeInfo).subscribe({
+            next: () => {
+                this.actionDisable = false;
+                this.showResult(true, 'The customer type was saved');
+            },
+            error: (err) => {
+                this.actionDisable = false;
+                this.showResult(false, CustomerTypeService.errorDetail(err) || 'Could not save the customer type');
+            }
         });
+    }
+
+    private showResult(succeed: boolean, message: string) {
+        this.isLoading = false;
+        this._result.succeed = succeed;
+        this._result.message = message;
+        this.showAlert(succeed ? 'successMessage' : 'errorMessage');
+        this.cdr.detectChanges();
     }
     
 

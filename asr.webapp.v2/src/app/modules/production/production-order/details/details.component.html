@@ -1,0 +1,198 @@
+<div class="absolute inset-0 flex flex-col min-w-0 overflow-hidden">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between p-3 sm:px-10 bg-card dark:bg-transparent">
+        <div class="flex flex-wrap items-center font-medium">
+            <a [routerLink]="['/production/production-order']" class="whitespace-nowrap text-primary-500 cursor-pointer">Production Orders</a>
+            <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'"></mat-icon>
+            <span>{{titleInfo}}</span>
+            <p *ngIf="order.statusDescription" class="ml-3 p-1 rounded text-white text-sm" [ngClass]="order.statusColor || 'bg-gray-500'">
+                {{order.statusDescription}}</p>
+            <p *ngIf="availabilityInfo" class="ml-2 p-1 rounded text-white text-sm" [ngClass]="availabilityInfo.color"
+                [matTooltip]="order.availabilityCheckedAt ? ('Checked ' + (order.availabilityCheckedAt | date:'yyyy/MM/dd HH:mm')) : ''">
+                {{availabilityInfo.name}}</p>
+        </div>
+        <div class="flex flex-wrap items-center text-sm text-secondary gap-3">
+            <span *ngIf="order.salesOrderNumber">Sales order: <b>{{order.salesOrderNumber}}</b></span>
+            <a *ngIf="order.parentProductionOrderId" class="text-primary-500 cursor-pointer"
+                [routerLink]="['/production/production-order/details', order.parentProductionOrderId]">For {{order.parentProductionOrderNumber}}</a>
+            <span *ngIf="order.routingCode">Routing: <b>{{order.routingCode}}</b></span>
+        </div>
+    </div>
+
+    <div class="flex-auto px-6 py-3" fuseScrollbar>
+        <form [formGroup]="form" class="flex flex-col rounded-md px-8 py-4 bg-card shadow">
+            <div class="h-2">
+                <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
+            </div>
+
+            <!-- What, how many, when -->
+            <div class="flex flex-col md:flex-row w-full flex-wrap">
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-2/4 w-full px-3">
+                    <mat-label>Make</mat-label>
+                    <input matInput [formControl]="makeSearch" [matAutocomplete]="makeAuto" placeholder="Type a product or material code or name">
+                    <mat-autocomplete #makeAuto="matAutocomplete" [displayWith]="makeableLabel" (optionSelected)="makeableSelected($event.option.value)">
+                        <mat-option *ngFor="let m of filteredMakeables" [value]="m">
+                            <span class="text-secondary text-sm mr-2">{{m.itemTypeId === 2 ? 'Product' : 'Material'}}</span>{{m.code}} - {{m.name}}
+                        </mat-option>
+                    </mat-autocomplete>
+                    <mat-hint *ngIf="isEditable">Its active routing (the default one) gives the materials and steps</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Quantity</mat-label>
+                    <input matInput type="number" min="0" formControlName="quantity">
+                    <span matSuffix class="text-secondary ml-1">{{order.unitName}}</span>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-44 w-full px-3">
+                    <mat-label>Due Date</mat-label>
+                    <input matInput type="date" formControlName="dueDate">
+                </mat-form-field>
+            </div>
+            <div class="flex flex-col md:flex-row w-full flex-wrap mt-2">
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Production Warehouse</mat-label>
+                    <mat-select formControlName="productionWarehouseId">
+                        <mat-option *ngFor="let w of productionWarehouses" [value]="w.warehouseId">{{w.warehouseName}}</mat-option>
+                    </mat-select>
+                    <mat-hint>Materials are taken from here</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Output Warehouse</mat-label>
+                    <mat-select formControlName="outputWarehouseId">
+                        <mat-option *ngFor="let w of warehouses" [value]="w.warehouseId">{{w.warehouseName}}</mat-option>
+                    </mat-select>
+                    <mat-hint>What is made goes here</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-2/4 w-full px-3">
+                    <mat-label>Description</mat-label>
+                    <input matInput formControlName="description" maxlength="500">
+                </mat-form-field>
+            </div>
+
+            <!-- Progress -->
+            <div *ngIf="id > 0" class="flex flex-wrap gap-6 mx-3 mt-4 text-sm">
+                <div><span class="text-secondary">Made:</span> <b>{{order.quantityFinished || 0 | number:'1.0-3'}}</b> / {{order.quantity | number:'1.0-3'}} {{order.unitName}}</div>
+                <div *ngIf="order.releasedDate"><span class="text-secondary">Released:</span> {{order.releasedDate | date:'yyyy/MM/dd HH:mm'}}
+                    <span *ngIf="order.releasedByName">by {{order.releasedByName}}</span></div>
+                <div *ngIf="order.finishedDate"><span class="text-secondary">Finished:</span> {{order.finishedDate | date:'yyyy/MM/dd HH:mm'}}</div>
+            </div>
+
+            <!-- Components -->
+            <div *ngIf="order.components?.length" class="mx-3 mt-6">
+                <div class="text-lg font-semibold mb-2">Materials (first level)</div>
+                <div class="overflow-x-auto border rounded">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 dark:bg-black dark:bg-opacity-5 text-secondary">
+                            <tr>
+                                <th class="text-left p-2">Step</th>
+                                <th class="text-left p-2">Material</th>
+                                <th class="text-right p-2">Per Unit</th>
+                                <th class="text-right p-2">Scrap %</th>
+                                <th class="text-right p-2">Required</th>
+                                <th class="text-right p-2">Consumed</th>
+                                <th class="text-right p-2">Available</th>
+                                <th class="text-right p-2">Short</th>
+                                <th class="p-2"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let c of order.components" class="border-t" [ngClass]="{ 'bg-red-50 dark:bg-transparent': c.quantityShort > 0 }">
+                                <td class="p-2">{{c.stepNo || '-'}}</td>
+                                <td class="p-2">
+                                    <div>{{c.itemName}}</div>
+                                    <div class="text-secondary">{{c.itemCode}}</div>
+                                </td>
+                                <td class="p-2 text-right">{{c.quantityPer | number:'1.0-6'}} {{c.unitName}}</td>
+                                <td class="p-2 text-right">{{c.scrapPercent ? (c.scrapPercent | number:'1.0-2') : '-'}}</td>
+                                <td class="p-2 text-right font-medium">{{c.quantityRequired | number:'1.0-3'}} {{c.unitName}}</td>
+                                <td class="p-2 text-right">{{c.quantityConsumed | number:'1.0-3'}}</td>
+                                <td class="p-2 text-right">{{c.quantityAvailable == null ? '-' : (c.quantityAvailable | number:'1.0-3')}}</td>
+                                <td class="p-2 text-right" [ngClass]="{ 'text-red-600 font-semibold': c.quantityShort > 0 }">
+                                    {{c.quantityShort ? (c.quantityShort | number:'1.0-3') : '-'}}</td>
+                                <td class="p-2 text-right whitespace-nowrap">
+                                    <button *ngIf="canProduce(c)" mat-stroked-button type="button" [disabled]="actionDisable" (click)="produce(c)"
+                                        matTooltip="Create a production order for the short quantity">
+                                        <mat-icon class="icon-size-4" [svgIcon]="'heroicons_outline:cog'"></mat-icon>
+                                        <span class="ml-1">Create production order</span>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Operations -->
+            <div *ngIf="order.operations?.length" class="mx-3 mt-6">
+                <div class="text-lg font-semibold mb-2">Steps</div>
+                <div class="overflow-x-auto border rounded">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 dark:bg-black dark:bg-opacity-5 text-secondary">
+                            <tr>
+                                <th class="text-left p-2">Step</th>
+                                <th class="text-left p-2">Operation</th>
+                                <th class="text-right p-2">Setup (min)</th>
+                                <th class="text-right p-2">Run per Unit (min)</th>
+                                <th class="text-right p-2">Planned (min)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let o of order.operations" class="border-t">
+                                <td class="p-2">{{o.stepNo || '-'}}</td>
+                                <td class="p-2">{{o.operationName}} <span class="text-secondary">{{o.operationCode}}</span></td>
+                                <td class="p-2 text-right">{{o.setupTimeMinutes == null ? '-' : (o.setupTimeMinutes | number:'1.0-2')}}</td>
+                                <td class="p-2 text-right">{{o.runTimeMinutes == null ? '-' : (o.runTimeMinutes | number:'1.0-2')}}</td>
+                                <td class="p-2 text-right font-medium">{{o.plannedMinutes == null ? '-' : (o.plannedMinutes | number:'1.0-2')}}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Serial numbers made -->
+            <div *ngIf="madeSerials.length" class="mx-3 mt-6">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="text-lg font-semibold">Serial Numbers Made <span class="text-secondary text-base">({{madeSerials.length}})</span></div>
+                    <button mat-stroked-button type="button" (click)="printLabels()">
+                        <mat-icon class="icon-size-4" [svgIcon]="'heroicons_outline:printer'"></mat-icon><span class="ml-1">Print Labels</span>
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <span *ngFor="let s of madeSerials" class="px-2 py-1 rounded border font-mono text-sm"
+                        [ngClass]="{ 'line-through text-secondary': !s.quantityRemaining }"
+                        [matTooltip]="(s.warehouseName || '') + ' · ' + (s.quantityRemaining | number:'1.0-3') + ' ' + (s.unitName || '') + ' left'">{{s.serialNo}}</span>
+                </div>
+            </div>
+
+            <!-- Post output -->
+            <div *ngIf="canPostOutput" class="flex flex-wrap items-center gap-3 mx-3 mt-6 p-3 rounded border border-blue-300 bg-blue-50 dark:bg-transparent">
+                <div class="font-semibold">Post output</div>
+                <mat-form-field appearance="outline" class="fuse-mat-dense fuse-mat-no-subscript w-40">
+                    <input matInput type="number" min="0" [formControl]="outputQuantity" placeholder="Made">
+                    <span matSuffix class="text-secondary ml-1">{{order.unitName}}</span>
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="fuse-mat-dense fuse-mat-no-subscript w-44">
+                    <input matInput type="date" [formControl]="postingDate">
+                </mat-form-field>
+                <span class="text-secondary text-sm">{{remaining | number:'1.0-3'}} {{order.unitName}} left to make; the materials are consumed with it</span>
+                <button mat-flat-button color="primary" type="button" [disabled]="actionDisable" (click)="postOutput()">Post</button>
+            </div>
+
+            <!-- Actions -->
+            <div class="w-full mt-6 flex items-center justify-center gap-3">
+                <button *ngIf="isEditable" mat-stroked-button type="button" [disabled]="actionDisable" (click)="save()">Save</button>
+                <button *ngIf="isPlanned" mat-flat-button color="primary" type="button" [disabled]="actionDisable" (click)="release()">Release</button>
+                <button *ngIf="isInProgress" mat-flat-button color="primary" type="button" [disabled]="actionDisable" (click)="finish()">Finish</button>
+                <button *ngIf="id > 0 && isOpen" mat-stroked-button color="warn" type="button" [disabled]="actionDisable"
+                    (click)="cancelOrder()">Cancel Order</button>
+            </div>
+            <div class="flex items-center flex-wrap content-center w-full py-2">
+                <div class="w-auto h-auto min-h-15 m-auto">
+                    <fuse-alert *ngIf="_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'successMessage'" [type]="'success'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                    <fuse-alert *ngIf="!_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'errorMessage'" [type]="'error'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<serial-labels></serial-labels>

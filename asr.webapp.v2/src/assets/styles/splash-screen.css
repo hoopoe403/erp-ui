@@ -22,6 +22,14 @@ body fuse-splash-screen img {
     max-width: 120px;
 }
 
+/* The company's own (usually wide) logo: limited by height, proportions kept */
+body fuse-splash-screen img.company-logo {
+    width: auto;
+    max-width: 320px;
+    max-height: 96px;
+    object-fit: contain;
+}
+
 body fuse-splash-screen .spinner {
     display: flex;
     align-items: center;

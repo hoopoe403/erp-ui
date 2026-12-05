@@ -1,3 +1,4 @@
+import { UnitRow } from 'app/modules/configuration/shared/unit-properties-dialog/unit-properties-dialog.types';
 import { Paging } from "app/core/type/paging/paging.type";
 import { ATTRIBUTE_STATUSES, AttributeValue } from "../attribute/attribute.types";
 
@@ -34,6 +35,8 @@ export class Product {
     statusColor: string;
     variantAttributeIds: Array<number>;
     attributeValues: Array<ProductAttributeValue>;
+    /** The units the product is counted in - one primary, the others with a conversion rate to it (same rules as an item). */
+    unitList: Array<UnitRow>;
     /** Sent on save only: the SKU chosen for each combination (blank = let the server generate it). */
     variantSkus?: Array<ProductVariantSku>;
     userId: string;

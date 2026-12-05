@@ -221,10 +221,14 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
             this.getMenus(),
             this.getRoles(),
             this.getAccess(),
-        ).subscribe(res => {
-            this.setForkJoinValues(res);
-            this.isLoading = false;
-            this.cdr.detectChanges();
+        ).subscribe({
+            next: res => {
+                this.setForkJoinValues(res);
+                this.isLoading = false;
+                this.cdr.detectChanges();
+            },
+            // never leave the form spinning silently - one failed list stops loading and says why
+            error: (err) => this.showResult(false, UserService.errorDetail(err) || 'Could not load the menus, roles and accesses')
         });
 
     }
@@ -236,11 +240,14 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
             this.getMenus(),
             this.getRoles(),
             this.getAccess(),
-        ).subscribe(res => {
-            this.setForkJoinValuesInEditMode(res);
-            this.isLoading = false;
-            this.setFormValues();
-            this.cdr.detectChanges();
+        ).subscribe({
+            error: (err) => this.showResult(false, UserService.errorDetail(err) || 'Could not load the user'),
+            next: res => {
+                this.setForkJoinValuesInEditMode(res);
+                this.isLoading = false;
+                this.setFormValues();
+                this.cdr.detectChanges();
+            }
         });
 
     }
@@ -254,18 +261,23 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
         }); */
     }
 
+    // erp-be returns plain resources/arrays now (no {succeed, data} envelope)
     private setForkJoinValues(values: Array<any>): void {
-        this.menus = this.filteredMenus = values[0].data;
-        this.roles = this.filteredRoles = values[1].data;
-        this.access = this.filteredAccess = values[2].data;
+        this.menus = this.filteredMenus = values[0] || [];
+        this.roles = this.filteredRoles = values[1] || [];
+        this.access = this.filteredAccess = values[2] || [];
         this.getUserColumn();
     }
 
     private setForkJoinValuesInEditMode(values: Array<any>): void {
-        this.userInfo = values[0].data;
-        this.menus = this.filteredMenus = values[1].data;
-        this.roles = this.filteredRoles = values[2].data;
-        this.access = this.filteredAccess = values[3].data;
+        this.userInfo = values[0];
+        this.userInfo.roleIdList = this.userInfo.roleIdList || [];
+        this.userInfo.menuIdList = this.userInfo.menuIdList || [];
+        this.userInfo.accessIdList = this.userInfo.accessIdList || [];
+        this.userInfo.viewColumnList = this.userInfo.viewColumnList || new Array<ViewColumn>();
+        this.menus = this.filteredMenus = values[1] || [];
+        this.roles = this.filteredRoles = values[2] || [];
+        this.access = this.filteredAccess = values[3] || [];
         this.titleInfo = this.userInfo.firstName.concat(' ').concat(this.userInfo.lastName);
         this.userInfo.password = "!123456B!b";
         for (let index = 0; index < this.userInfo.menuIdList.length; index++) {
@@ -367,7 +379,7 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
     private setFormValues() {
 
 
-        this.frmUser.controls["number"].setValue(this.userInfo.userNumber);
+        this.frmUser.controls["number"].setValue(this.userInfo.userCode);
         this.frmUser.controls["username"].setValue(this.userInfo.username);
         this.frmUser.controls["firstName"].setValue(this.userInfo.firstName);
         this.frmUser.controls["lastName"].setValue(this.userInfo.lastName);
@@ -421,31 +433,32 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
     }
 
     private create() {
-
-        this.service.create(this.userInfo).subscribe(res => {
-            this.isLoading = false;
-            this._result.succeed = res.succeed;
-            this._result.message = res.message;
-            if (this._result.succeed)
-                this.showAlert('successMessage');
-            else
-                this.showAlert('errorMessage');
-            this.cdr.detectChanges();
+        this.service.create(this.userInfo).subscribe({
+            next: (saved) => {
+                // from now on the form edits the user it just created (it has an id and a generated code)
+                this.userInfo.userId = saved.userId;
+                this.userInfo.userCode = saved.userCode;
+                this.pageType = 'edit';
+                this.frmUser.controls["number"].setValue(saved.userCode);
+                this.showResult(true, 'The user was saved');
+            },
+            error: (err) => this.showResult(false, UserService.errorDetail(err) || 'Could not save the user')
         });
     }
 
     private edit() {
-
-        this.service.edit(this.userInfo).subscribe(res => {
-            this.isLoading = false;
-            this._result.succeed = res.succeed;
-            this._result.message = res.message;
-            if (this._result.succeed)
-                this.showAlert('successMessage');
-            else
-                this.showAlert('errorMessage');
-            this.cdr.detectChanges();
+        this.service.edit(this.userInfo).subscribe({
+            next: () => this.showResult(true, 'The user was saved'),
+            error: (err) => this.showResult(false, UserService.errorDetail(err) || 'Could not save the user')
         });
+    }
+
+    private showResult(succeed: boolean, message: string) {
+        this.isLoading = false;
+        this._result.succeed = succeed;
+        this._result.message = message;
+        this.showAlert(succeed ? 'successMessage' : 'errorMessage');
+        this.cdr.detectChanges();
     }
     static patternValidator(regex: RegExp, error: ValidationErrors): ValidatorFn {
         return (control: AbstractControl): { [key: string]: any } => {
@@ -502,6 +515,8 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
     }
     private setAccessAssignementTypeAndRoleName(accessId: number, assignmentType: string, roleName: string) {
         const index = this.access.findIndex(x => x.accessId === accessId);
+        if (index === -1)   // an access that is no longer active - not in the list
+            return;
         this.access[index].assignmentType = assignmentType;
         this.access[index].roleName = roleName;
     }
@@ -538,6 +553,8 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
     }
     private setMenuAssignementTypeAndRoleName(menuId: number, assignmentType: string, roleName: string) {
         const index = this.menus.findIndex(x => x.id === menuId);
+        if (index === -1)   // a menu that is no longer active - not in the list
+            return;
         this.menus[index].assignmentType = assignmentType;
         this.menus[index].roleName = roleName;
         if (assignmentType == '') {
@@ -577,16 +594,24 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
     private getRoleInfo(id: number, action: string): void {
         this.isRoleLoading = true;
         this.service.getRoleInfo(id)
-            .subscribe(res => {
-                this.addInfoToRoleList(res.data);
-                this.checkRoleInfo(res.data.roleId, action);
-                this.isRoleLoading = false;
-                this.cdr.detectChanges();
+            .subscribe({
+                next: (role) => {
+                    this.addInfoToRoleList(role);
+                    this.checkRoleInfo(role.roleId, action);
+                    this.isRoleLoading = false;
+                    this.cdr.detectChanges();
+                },
+                error: (err) => {
+                    this.isRoleLoading = false;
+                    this.showResult(false, UserService.errorDetail(err) || 'Could not load the role');
+                }
             });
     }
 
     private checkRoleInfo(roleId: number, action: string): void {
         const index = this.roles.findIndex(x => x.roleId === roleId);
+        if (index === -1 || !this.roles[index].accessIdList || !this.roles[index].menuIdList)   // an inactive role, or not loaded yet
+            return;
         for (let i = 0; i < this.roles[index].accessIdList.length; i++) {
             if (action == 'add')
                 this.setAccessAssignementTypeAndRoleName(this.roles[index].accessIdList[i], 'Role', this.roles[index].roleName);
@@ -602,6 +627,8 @@ export class UserDetailsComponent implements OnInit, OnDestroy {
     }
     private addInfoToRoleList(roleInfo: Role): void {
         const index = this.roles.findIndex(x => x.roleId === roleInfo.roleId);
+        if (index === -1)   // an inactive role - not in the list of active roles
+            return;
         this.roles[index].menuIdList = roleInfo.menuIdList;
         this.roles[index].userIdList = roleInfo.userIdList;
         this.roles[index].accessIdList = roleInfo.accessIdList;

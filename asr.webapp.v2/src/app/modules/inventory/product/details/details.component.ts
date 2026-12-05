@@ -8,6 +8,8 @@ import { forkJoin, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, debounceTime, finalize, map, takeUntil } from 'rxjs/operators';
 import { fuseAnimations } from '../../../../../@fuse/animations';
 import { Attribute, AttributeValue } from '../../attribute/attribute.types';
+import { AttributeService } from '../../attribute/attribute.service';
+import { UnitRow } from 'app/modules/configuration/shared/unit-properties-dialog/unit-properties-dialog.types';
 import { ProductCategoryService } from '../../product-category/product-category.service';
 import { ProductCategory } from '../../product-category/product-category.types';
 import { ProductService } from '../product.service';
@@ -107,11 +109,18 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     /** Ids of categories that have sub-categories - a product can only be put in a leaf category. */
     private parentCategoryIds = new Set<number>();
     private valuesByAttribute = new Map<number, Array<AttributeValue>>();
+    /** The product's units, as the unit editor last emitted them. */
+    unitList: Array<UnitRow> = [];
+
+    /** The units the unit editor offers, in the `{ data }` shape it expects. */
+    loadUnits = () => this._attributeService.getUnits().pipe(map(data => ({ data })));
+
     private _unsubscribeAll: Subject<any> = new Subject<any>();
 
     constructor(
         private service: ProductService,
         private _categoryService: ProductCategoryService,
+        private _attributeService: AttributeService,
         private _formBuilder: FormBuilder,
         private _matDialog: MatDialog,
         private _snackBar: MatSnackBar,
@@ -251,6 +260,7 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
     }
 
     private fillForm(product: Product): void {
+        this.unitList = (product && product.unitList) || [];
         const defaultStatus = this.statuses.find(x => x.isDefault === 1);
         this.productForm.reset({
             code: product ? product.productCode : null,
@@ -401,6 +411,7 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
         product.status = controls['status'].value;
         // No variant attributes: the server takes them from the list attributes that have values.
         product.attributeValues = <any>this.attributeValues();
+        product.unitList = this.unitList;
         product.variantSkus = this.skuRows.map(row => ({ attributeValueIds: row.valueIds, sku: (row.sku || '').trim() }));
 
         const isNew = !product.productId;
@@ -423,6 +434,14 @@ export class ProductDetailsComponent implements OnInit, OnDestroy {
                 this.fillForm(saved);
                 this.reloadVariants();
             }, error => this.errorMessage = this.service.errorMessage(error));
+    }
+
+    // -----------------------------------------------------------------------------------------------------
+    // @ Units
+    // -----------------------------------------------------------------------------------------------------
+
+    onUnitsChange(units: Array<UnitRow>): void {
+        this.unitList = units;
     }
 
     // -----------------------------------------------------------------------------------------------------

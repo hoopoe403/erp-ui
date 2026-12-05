@@ -17,15 +17,12 @@ export class ReviewedByLookupService {
     }
 
     /**
-     * Reuses RoleService.getUsers() (configuration/identity/role/obj/user) — the
-     * one existing, working "flat list of users for a picker" endpoint in this app
-     * (already used by the Role-assignment screen). UserService.searchUsers() looks
-     * similar but hits a Fuse-demo mock path ('api/apps/users/search') that isn't
-     * wired to any real backend or mock-api handler, so it's not usable here.
+     * Reuses RoleService.getUsers() (configuration/identity/user/drp/list - the active users, the same list the
+     * Role screen's member picker uses). It returns a plain array now (no {succeed, data} envelope).
      */
     getReviewers(): Observable<ReviewerOption[]> {
         return this._roleService.getUsers().pipe(
-            map((res: any) => (res && res.data ? res.data : []).map((u: any) => ({
+            map((users: any[]) => (Array.isArray(users) ? users : []).map((u: any) => ({
                 userId: u.userId,
                 name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username
             }))),

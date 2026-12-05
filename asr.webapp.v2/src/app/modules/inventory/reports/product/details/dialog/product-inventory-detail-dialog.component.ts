@@ -4,7 +4,7 @@ import { ProductInventoryDetailDialogConfig } from '../product-inventory-detail-
 import { CustomerOrder } from 'app/modules/sales/order/order.types';
 import { ProductInventoryService } from '../../product-inventory.service';
 import { Customer } from 'app/modules/configuration/customer/customer/customer.types';
-import { Transfer } from 'app/modules/inventory/transfer/transfer.types';
+import { Transfer } from './legacy-transfer.types';
 import { DepotRequest } from 'app/modules/production/depot/request/DepotRequest.types';
 
 @Component({

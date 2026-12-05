@@ -80,20 +80,15 @@
                     <div>
                       <div style="background-color: rgb(245 245 245)!important ; margin-left:7px;"
                         class="bg-neutral-400 text-xs rounded-sm py-0.5 px-2 inline-block" matTooltip="Branch"
-                        *ngIf="item.ownerTypeId === 1000611">
+                        *ngIf="item.branchName">
                         <div class="rounded-3xl w-2 h-2 mr-2 inline-block bg-green-600"></div>
                         <div class="inline-block">{{item.branchName}}</div>
                       </div>
                       <div style="background-color: rgb(245 245 245)!important ; margin-left:7px;"
-                        class="bg-neutral-400 text-xs rounded-sm py-0.5 px-2 inline-block" matTooltip="Department"
-                        *ngIf="item.ownerTypeId === 1000611">
+                        class="bg-neutral-400 text-xs rounded-sm py-0.5 px-2 inline-block" matTooltip="Warehouse Type"
+                        *ngIf="item.warehouseTypeName">
                         <div class="rounded-3xl w-2 h-2 mr-2 inline-block bg-green-600"></div>
-                        <div class="inline-block">{{item.departmentName}}</div>
-                      </div>
-                      <div style="background-color: rgb(245 245 245)!important ; margin-left:7px;"
-                        matTooltip="OwnerTypeName" class="bg-neutral-400 text-xs rounded-sm py-0.5 px-2 inline-block">
-                        <div class="rounded-3xl w-2 h-2 mr-2 inline-block bg-green-600"></div>
-                        <div class="inline-block">{{item.ownerTypeName}}</div>
+                        <div class="inline-block">{{item.warehouseTypeName}}</div>
                       </div>
                     </div>
                   </div>
@@ -151,21 +146,11 @@
     </h4>
     <div class="flex flex-col mb-1">
       <span class="text-gray-400 text-sm">{{ t('common.createdBy') }}</span>
-      <p>{{ selectedInfoRow.registerUserName }}</p>
-    </div>
-    <div class="flex flex-col mb-1">
-      <span class="text-gray-400 text-sm">Creator IP</span>
-      <p class="text-gray-900">{{ selectedInfoRow.clientIP }}</p>
+      <p>{{ selectedInfoRow.userFullName }}</p>
     </div>
     <div class="flex flex-col mb-1">
       <span class="text-gray-400 text-sm">{{ t('common.updatedAt') }}</span>
-      <p class="text-gray-900">
-        {{
-        selectedInfoRow.localChangeDate +
-        " " +
-        selectedInfoRow.localChangeTime
-        }}
-      </p>
+      <p class="text-gray-900">{{ selectedInfoRow.changeDate | date: 'yyyy-MM-dd HH:mm' }}</p>
     </div>
   </div>
 </mat-menu>
@@ -206,9 +191,9 @@
           <div>
             <mat-form-field appearance="outline" class="w-full">
               <mat-label>{{ t('common.status') }}</mat-label>
-              <mat-select [(value)]="warehouseInfo.statusIdList" [placeholder]="t('common.status')" formControlName="status" multiple>
-                <mat-option (onSelectionChange)="setStatusValue($event)" *ngFor="let status of statuses"
-                  [value]="status.statusId" [checked]="status.isDefault === 1">
+              <mat-select [placeholder]="t('common.status')" formControlName="status" multiple
+                (selectionChange)="setStatusValue()">
+                <mat-option *ngFor="let status of statuses" [value]="status.statusId">
                   {{ status.statusDescription }}</mat-option>
               </mat-select>
             </mat-form-field>
@@ -216,59 +201,17 @@
           <div>
             <mat-form-field class="w-full" appearance="outline" fxFlex>
               <mat-label>{{ t('common.code') }}</mat-label>
-              <input matInput value="" formControlName="Code" maxlength="20">
+              <input matInput value="" formControlName="Code" maxlength="38">
               <mat-icon matSuffix class="secondary-text">assignment</mat-icon>
             </mat-form-field>
           </div>
           <div>
             <mat-form-field class="w-full" appearance="outline" fxFlex>
               <mat-label>{{ t('common.name') }}</mat-label>
-              <input matInput value="" formControlName="Name" maxlength="20">
+              <input matInput value="" formControlName="Name" maxlength="100">
               <mat-icon matSuffix class="secondary-text">assignment</mat-icon>
             </mat-form-field>
           </div>
-          <div fxLayout="row" fxLayoutAlign="start start">
-            <mat-form-field class="w-full" appearance="outline" fxFlex>
-              <mat-label>Length</mat-label>
-              <input type="number" matInput value="" formControlName="length" maxlength="20">
-              <mat-icon matSuffix class="secondary-text">assignment</mat-icon>
-            </mat-form-field>
-          </div>
-          <div fxLayout="row" fxLayoutAlign="start start">
-            <mat-form-field class="w-full" appearance="outline" fxFlex>
-              <mat-label>Width</mat-label>
-              <input type="number" matInput value="" formControlName="width" maxlength="20">
-              <mat-icon matSuffix class="secondary-text">assignment</mat-icon>
-            </mat-form-field>
-          </div>
-          <div fxLayout="row" fxLayoutAlign="start start">
-            <mat-form-field class="w-full" appearance="outline" fxFlex>
-              <mat-label>Height</mat-label>
-              <input type="number" matInput value="" formControlName="height" maxlength="20">
-              <mat-icon matSuffix class="secondary-text">assignment</mat-icon>
-            </mat-form-field>
-          </div>
-          <mat-form-field appearance="outline" fxFlex="100" class="w-full">
-            <mat-label>{{ t('common.unit') }}</mat-label>
-            <mat-select formControlName="dimensionUnit">
-              <mat-option *ngFor="let UD of dimUnitData " [value]="UD.unitId">{{UD.unitName}}</mat-option>
-            </mat-select>
-            <mat-icon matSuffix class="secondary-text">outlined_flag</mat-icon>
-          </mat-form-field>
-          <div fxLayout="row" fxLayoutAlign="start start">
-            <mat-form-field class="w-full" appearance="outline" fxFlex>
-              <mat-label>Weight Limit</mat-label>
-              <input type="number" matInput value="" formControlName="weight" maxlength="20">
-              <mat-icon matSuffix class="secondary-text">assignment</mat-icon>
-            </mat-form-field>
-          </div>
-          <mat-form-field appearance="outline" fxFlex="100" class="w-full">
-            <mat-label>{{ t('common.unit') }}</mat-label>
-            <mat-select formControlName="weightUnit">
-              <mat-option *ngFor="let UD of massUnitData" [value]="UD.unitId">{{UD.unitName}}</mat-option>
-            </mat-select>
-            <mat-icon matSuffix class="secondary-text">outlined_flag</mat-icon>
-          </mat-form-field>
 
         </div>
         <div class="flex flex-row w-full">

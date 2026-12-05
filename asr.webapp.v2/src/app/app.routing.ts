@@ -91,7 +91,9 @@ export const appRoutes: Route[] = [
             {path: 'configuration', children: [
                 {
                     path: 'organization', children: [
-                        { path: 'organization', loadChildren: () => import('app/modules/configuration/organization/organization/organization.module').then(m => m.OrganizationModule) }
+                        { path: 'organization', loadChildren: () => import('app/modules/configuration/organization/organization/organization.module').then(m => m.OrganizationModule) },
+                        { path: 'branch', loadChildren: () => import('app/modules/configuration/organization/branch/branch.module').then(m => m.BranchModule) },
+                        { path: 'shareholder', loadChildren: () => import('app/modules/configuration/organization/shareholder/shareholder.module').then(m => m.ShareholderModule) }
 
                     ]
                 },
@@ -132,9 +134,12 @@ export const appRoutes: Route[] = [
                 {
                     path: 'reports', children: [{ path: 'inventoryDeficit', loadChildren: () => import('app/modules/inventory/reports/deficit/inventory-deficit.module').then(m => m.InventoryDeficitModule) },
                     { path: 'product', loadChildren: () => import('app/modules/inventory/reports/product/product-inventory.module').then(m => m.ProductInventoryModule) },
-                    { path: 'goods', loadChildren: () => import('app/modules/inventory/reports/goods/goods-inventory.module').then(m => m.GoodsInventoryModule) }]
+                    { path: 'goods', loadChildren: () => import('app/modules/inventory/reports/goods/goods-inventory.module').then(m => m.GoodsInventoryModule) },
+                    { path: 'stock-on-hand', loadChildren: () => import('app/modules/inventory/reports/stock/stock-on-hand/stock-on-hand.module').then(m => m.StockOnHandModule) },
+                    { path: 'stock-movement', loadChildren: () => import('app/modules/inventory/reports/stock/stock-movement/stock-movement.module').then(m => m.StockMovementModule) }]
                 },
                 { path: 'warehouse', loadChildren: () => import('app/modules/inventory/warehouse/warehouse.module').then(m => m.WarehouseModule) },
+                { path: 'item-journal', loadChildren: () => import('app/modules/inventory/item-journal/item-journal.module').then(m => m.ItemJournalModule) },
                 { path: 'attribute', loadChildren: () => import('app/modules/inventory/attribute/attribute.module').then(m => m.AttributeModule) },
                 // Products and their categories, as the menu links them: /inventory/product/product and
                 // /inventory/product/product-category.
@@ -149,22 +154,26 @@ export const appRoutes: Route[] = [
                 },
                 // The earlier category address (/inventory/product-category/...) still works.
                 { path: 'product-category', redirectTo: 'product/product-category' },
-                // Raw materials and their categories: /inventory/raw-material/raw-material and
-                // /inventory/raw-material/raw-material-category.
+                // Items and their categories: /inventory/item/item and
+                // /inventory/item/item-category.
                 {
-                    path: 'raw-material', children: [
-                        { path: 'raw-material', loadChildren: () => import('app/modules/inventory/raw-material/raw-material.module').then(m => m.RawMaterialModule) },
-                        { path: 'raw-material-category', loadChildren: () => import('app/modules/inventory/raw-material-category/raw-material-category.module').then(m => m.RawMaterialCategoryModule) },
-                        { path: '', pathMatch: 'full', redirectTo: 'raw-material' },
+                    path: 'item', children: [
+                        { path: 'item', loadChildren: () => import('app/modules/inventory/item/item.module').then(m => m.ItemModule) },
+                        { path: 'item-category', loadChildren: () => import('app/modules/inventory/item-category/item-category.module').then(m => m.ItemCategoryModule) },
+                        { path: '', pathMatch: 'full', redirectTo: 'item' },
                     ]
                 },
                 { path: 'transfer', loadChildren: () => import('app/modules/inventory/transfer/transfer.module').then(m => m.TransferModule) },
+                { path: 'serial-number', loadChildren: () => import('app/modules/inventory/serial-number/serial-number.module').then(m => m.SerialNumberModule) },
     
             ]},
 
              // Sales
             {path: 'sales', children:[
                 { path: 'order', loadChildren: () => import('app/modules/sales/order/order.module').then(m => m.OrderModule) },
+                { path: 'sales-order', loadChildren: () => import('app/modules/sales/sales-order/sales-order.module').then(m => m.SalesOrderModule) },
+                { path: 'sales-order-approval', loadChildren: () => import('app/modules/sales/sales-order-approval/sales-order-approval.module').then(m => m.SalesOrderApprovalModule) },
+                { path: 'sales-agent', loadChildren: () => import('app/modules/sales/sales-agent/sales-agent.module').then(m => m.SalesAgentModule) },
                 { path: 'document', loadChildren: () => import('app/modules/sales/document/document.module').then(m => m.DocumentModule) },
                 { path: 'shipped-confirmation', loadChildren: () => import('app/modules/sales/shipped-confirmation/shipped-confirmation.module').then(m => m.ShippedConfirmationModule) },
     
@@ -175,7 +184,11 @@ export const appRoutes: Route[] = [
                 { path: 'production-program', loadChildren: () => import('app/modules/production/production-programs/productionPrograms.module').then(m => m.ProductionProgramsModule) },
                 { path: 'factory-order', loadChildren: () => import('app/modules/production/factory-order/factory-order.module').then(m => m.FactoryOrderModule) },
                 { path: 'factory-order-prediction', loadChildren: () => import('app/modules/production/factory-order-predictions/factory-order-predictions.module').then(m => m.FactoryOrderPredictionsModule) },
+                { path: 'routing-operation', loadChildren: () => import('app/modules/production/routing-operation/routing-operation.module').then(m => m.RoutingOperationModule) },
+                { path: 'production-order', loadChildren: () => import('app/modules/production/production-order/production-order.module').then(m => m.ProductionOrderModule) },
             ]},
+            // The menu links Routing Operation as /routing-operation; the screen lives under Production.
+            { path: 'routing-operation', redirectTo: 'production/routing-operation' },
 
              // Financial routes
             {path: '', children:[ 

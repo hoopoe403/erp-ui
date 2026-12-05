@@ -1,34 +1,38 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
-import { map, switchMap, tap } from 'rxjs/operators';
-import { Warehouse } from './warehouse.types';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { map, tap } from 'rxjs/operators';
 import { ApiHelperService } from '../../../../environments/api-helper.service';
 import { Paging } from 'app/core/type/paging/paging.type';
+import {
+    BranchOption, OrganizationOption, UnitOption, Warehouse, WarehouseList, WarehouseSearch, WarehouseStatusOption,
+    WarehouseTypeOption, WAREHOUSE_DEFAULT_STATUSES
+} from './warehouse.types';
 
+/**
+ * erp-be's Warehouse API (/api/inventory/warehouse). Plain HTTP semantics - no `{succeed, message, data}`
+ * envelope: a successful call's body IS the resource, and a failure is an HTTP error whose RFC 7807 `detail`
+ * holds the readable text (400 invalid, 404 not found, 409 duplicate). Owners, branches and units come from
+ * their own APIs.
+ */
 @Injectable({
     providedIn: 'root'
 })
 export class WarehouseService {
 
-
     private url: string = 'inventory/warehouse/';
+    private organizationUrl: string = 'configuration/organization/organization/';
+    private branchUrl: string = 'configuration/organization/branch/';
+    private unitUrl: string = 'shared/unit/';
     private _pagination: BehaviorSubject<Paging | null> = new BehaviorSubject(null);
     private _warehouses: BehaviorSubject<Warehouse[] | null> = new BehaviorSubject(null);
-    /**
-     * Constructor
-     */
+
     constructor(private _httpClient: HttpClient) {
     }
-
-    // -----------------------------------------------------------------------------------------------------
-    // @ Accessors
-    // -----------------------------------------------------------------------------------------------------
 
     get pagination$(): Observable<Paging> {
         return this._pagination.asObservable();
     }
-
 
     get warehouses$(): Observable<Warehouse[]> {
         return this._warehouses.asObservable();
@@ -36,187 +40,72 @@ export class WarehouseService {
 
     disposeWarehouses$() {
         this._warehouses.next([]);
-        //  this._expenses.complete();
     }
 
     disponsePaginator$() {
         this._pagination.next(null);
-        // this._pagination.complete();
     }
 
-    // -----------------------------------------------------------------------------------------------------
-    // @ Public methods
-    // -----------------------------------------------------------------------------------------------------
-
-    getWarehouses(warehouseInfo: any):
-        Observable<any> {
-        return this._httpClient.post<{ pagination: Paging; warehouses: Warehouse[] }>(ApiHelperService.BASE_URL + this.url + 'findByObj', warehouseInfo).pipe(
-            tap((response) => {
-                this._pagination.next(response.data.page);
-                this._warehouses.next(response.data.warehouses);
-            })
+    /** The first load: the default statuses only, unless the search already filters by status. */
+    getWarehousesOnInit(search: WarehouseSearch): Observable<WarehouseList> {
+        return this._httpClient.post<WarehouseList>(ApiHelperService.BASE_URL + this.url + 'findByObjInOnInit', search).pipe(
+            tap(list => this.publish(list))
         );
     }
 
-
-    getWarehousesOnInit(warehouseInfo: any):
-        Observable<any> {
-        return this._httpClient.post<{ pagination: Paging; warehouses: Warehouse[] }>(ApiHelperService.BASE_URL + this.url + 'findByObjOnInit', warehouseInfo).pipe(
-            tap((response) => {
-                this._pagination.next(response.data.page);
-                this._warehouses.next(response.data.warehouses);
-            })
+    getWarehouses(search: WarehouseSearch): Observable<WarehouseList> {
+        return this._httpClient.post<WarehouseList>(ApiHelperService.BASE_URL + this.url + 'findByObj', search).pipe(
+            tap(list => this.publish(list))
         );
     }
 
+    /** 404 (no such warehouse) arrives as an HTTP error. */
+    getWarehouse(id: number): Observable<Warehouse> {
+        return this._httpClient.get<Warehouse>(ApiHelperService.BASE_URL + this.url + id);
+    }
 
-    createWarehouse(warehouse: Warehouse): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'create', warehouse).pipe(
-            tap((response: any) => {
-                return response;
-            })
+    /** 201 - emits the stored warehouse with its id (and generated code, when none was given). */
+    createWarehouse(warehouse: Warehouse): Observable<Warehouse> {
+        return this._httpClient.post<Warehouse>(ApiHelperService.BASE_URL + this.url + 'create', warehouse);
+    }
+
+    editWarehouse(warehouse: Warehouse): Observable<Warehouse> {
+        return this._httpClient.post<Warehouse>(ApiHelperService.BASE_URL + this.url + 'edit', warehouse);
+    }
+
+    /** The statuses configured for TBL_WAREHOUSE, or Active/Inactive while none are configured. */
+    getStatuses(): Observable<WarehouseStatusOption[]> {
+        return this._httpClient.get<WarehouseStatusOption[]>(ApiHelperService.BASE_URL + this.url + 'drp/statuses').pipe(
+            map(statuses => statuses && statuses.length > 0 ? statuses : WAREHOUSE_DEFAULT_STATUSES)
         );
     }
 
-    editWarehouse(warehouse: Warehouse): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'edit', warehouse).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
+    getWarehouseTypes(): Observable<WarehouseTypeOption[]> {
+        return this._httpClient.get<WarehouseTypeOption[]>(ApiHelperService.BASE_URL + this.url + 'drp/warehouseTypes');
     }
 
-
-    getDrpBranch(orgId: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'drp/branch' + '/' + orgId).pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The active organizations - the owners a warehouse can have for now. */
+    getOrganizations(): Observable<OrganizationOption[]> {
+        return this._httpClient.get<OrganizationOption[]>(ApiHelperService.BASE_URL + this.organizationUrl + 'drp/list');
     }
 
-    getUnits(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'obj/units').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    getBranches(organizationId: number): Observable<BranchOption[]> {
+        return this._httpClient.get<BranchOption[]>(ApiHelperService.BASE_URL + this.branchUrl + 'drp/list/' + organizationId);
     }
 
-
-
-    getWarehouse(id: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + id).pipe(
-            map((warehouse) => {
-                return warehouse;
-            }),
-            switchMap((warehouse) => {
-
-                if (!warehouse) {
-                    return throwError('Could not found course with id of ' + id + '!');
-                }
-
-                return of(warehouse);
-            })
-        );
+    /** The active units (length and weight ones are picked by unitType). */
+    getUnits(): Observable<UnitOption[]> {
+        return this._httpClient.get<UnitOption[]>(ApiHelperService.BASE_URL + this.unitUrl + 'drp/active');
     }
 
-    getDrpDepartment(orgId: number, depId: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'drp/department' + '/' + orgId + '/' + depId).pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + orgId + depId + '!');
-                }
-
-                return of(data);
-            })
-        );
+    /** The readable text of a failed call - the RFC 7807 `detail`, or null when there is none. */
+    static errorDetail(error: any): string | null {
+        const detail = error && error.error && error.error.detail;
+        return typeof detail === 'string' && detail ? detail : null;
     }
 
-
-    getOwner(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'drp/owners').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
+    private publish(list: WarehouseList): void {
+        this._pagination.next(list ? list.page : null);
+        this._warehouses.next(list ? list.warehouses || [] : []);
     }
-
-
-    getDrpWarehouseType(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'drp/warehouseTypes').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
-    }
-
-    getWarehouseDepTree(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'tree/department').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
-    }
-
-    getStatuses(): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + 'drp/statuses').pipe(
-            map((data) => {
-                return data;
-            }),
-            switchMap((data) => {
-
-                if (!data) {
-                    return throwError('Could not found course with id of ' + '!');
-                }
-
-                return of(data);
-            })
-        );
-    }
-
 }

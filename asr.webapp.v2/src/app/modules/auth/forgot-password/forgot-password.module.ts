@@ -10,12 +10,14 @@ import { FuseAlertModule } from '@fuse/components/alert';
 import { SharedModule } from 'app/shared/shared.module';
 import { AuthForgotPasswordComponent } from 'app/modules/auth/forgot-password/forgot-password.component';
 import { authForgotPasswordRoutes } from 'app/modules/auth/forgot-password/forgot-password.routing';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 
 @NgModule({
     declarations: [
         AuthForgotPasswordComponent
     ],
     imports     : [
+        AppLogoModule,
         RouterModule.forChild(authForgotPasswordRoutes),
         MatButtonModule,
         MatFormFieldModule,

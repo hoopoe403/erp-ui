@@ -1,380 +1,180 @@
-<div class="flex flex-col w-full">
-
-    <!-- View mode -->
-    <ng-container *ngIf="!editMode">
-
-        <!-- Header -->
-        <div class="relative w-full h-40 sm:h-48 px-8 sm:px-12 bg-accent-100 dark:bg-accent-700">
-            <!-- Background -->
-            <ng-container>
-                <img class="absolute inset-0 object-cover w-full h-full" [src]="'assets/images/cards/19-640x480.jpg'">
-            </ng-container>
-            <!-- Close button -->
-            <div class="flex items-center justify-end w-full max-w-3xl mx-auto pt-6">
-                <button mat-icon-button [matTooltip]="'Close'" [routerLink]="['../']">
-                    <mat-icon class="text-white" [svgIcon]="'heroicons_outline:x'"></mat-icon>
-                </button>
-            </div>
+<div class="absolute inset-0 flex flex-col min-w-0 overflow-hidden">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between p-3 sm:px-10 bg-card dark:bg-transparent">
+        <div class="flex flex-wrap items-center font-medium">
+            <a [routerLink]="['/configuration/customer/customer']" class="whitespace-nowrap text-primary-500 cursor-pointer">Customers</a>
+            <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'"></mat-icon>
+            <span>{{titleInfo}}</span>
         </div>
+    </div>
 
-        <!-- Customer -->
-        <div class="relative flex flex-col flex-auto items-center p-6 pt-0 sm:p-12 sm:pt-0">
-            <div class="w-full max-w-3xl">
-
-                <!-- Avatar and actions -->
-                <div class="flex flex-auto items-end -mt-16">
-                    <!-- Avatar -->
-                    <div
-                        class="flex items-center justify-center w-32 h-32 rounded-full overflow-hidden ring-4 ring-bg-card">
-                        <div
-                            class="flex items-center justify-center w-full h-full rounded overflow-hidden uppercase text-8xl font-bold leading-none bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200">
-                            {{customer.customerName.charAt(0)}}
-                        </div>
-                    </div>
-                    <!-- Actions -->
-                    <div class="flex items-center ml-auto mb-1">
-                        <button mat-stroked-button (click)="toggleEditMode(true)">
-                            <mat-icon class="icon-size-5" [svgIcon]="'heroicons_solid:pencil-alt'"></mat-icon>
-                            <span class="ml-2">Edit</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Name -->
-                <div class="mt-3 text-4xl font-bold truncate">{{customer.customerName}} {{customer.customerFamily}}
-                </div>
-
-
-
-                <div class="flex flex-col mt-4 pt-6 border-t space-y-8">
-                    <!-- Title -->
-
-
-                    <!-- Company -->
-                    <ng-container>
-                        <div class="flex sm:items-center">
-                            <mat-icon svgIcon="confirmation_number"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Code'">{{customer.customerCode}}</div>
-                        </div>
-                    </ng-container>
-                    <ng-container>
-                        <div class="flex sm:items-center">
-                            <mat-icon svgIcon="feather:type"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Type'">{{customer.customerTypeName}}</div>
-                        </div>
-                    </ng-container>
-                    <ng-container>
-                        <div class="flex sm:items-center">
-                            <mat-icon [svgIcon]="'heroicons_outline:office-building'"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Company'">{{customer.companyName}}</div>
-                        </div>
-                    </ng-container>
-
-                    <ng-container>
-                        <div class="flex sm:items-center">
-                            <mat-icon svgIcon="mat_outline:account_balance_wallet"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Budget Balance'">
-                                {{customer.budgetBalance|number:'1.0-5'}}</div>
-                        </div>
-                    </ng-container>
-
-                    <ng-container>
-                        <div class="flex sm:items-center">
-                            <mat-icon svgIcon="mat_outline:credit_card"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Budget Credit'">
-                                {{customer.budgetCredit|number:'1.0-5'}}</div>
-                        </div>
-                    </ng-container>
-
-                    <ng-container>
-                        <div class="flex sm:items-center">
-                            <mat-icon svgIcon="mat_outline:account_balance"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Budget Total'">
-                                {{customer.budgetTotal|number:'1.0-5'}}</div>
-                        </div>
-                    </ng-container>
-
-                    <!-- Emails -->
-
-
-
-
-                    <!-- Address -->
-                    <ng-container *ngIf="customer.phone">
-                        <div class="flex sm:items-center">
-                            <mat-icon [svgIcon]="'heroicons_outline:phone'"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Phone'">{{customer.phone}}</div>
-                        </div>
-                    </ng-container>
-
-                    <ng-container *ngIf="customer.address">
-                        <div class="flex sm:items-center">
-                            <mat-icon [svgIcon]="'heroicons_outline:location-marker'"></mat-icon>
-                            <div class="ml-6 leading-6" [matTooltip]="'Address'">{{customer.address}}</div>
-                        </div>
-                    </ng-container>
-
-
-
-                    <!-- Notes -->
-                    <ng-container>
-                        <div class="flex">
-                            <mat-icon [svgIcon]="'heroicons_outline:menu-alt-2'"></mat-icon>
-                            <div class="max-w-none ml-6 prose prose-sm" [innerHTML]="'Some Notes'"
-                                [matTooltip]="'Notes'"></div>
-                        </div>
-                    </ng-container>
-                </div>
-
+    <div class="flex-auto px-6 py-3" fuseScrollbar>
+        <form [formGroup]="form" class="flex flex-col rounded-md px-8 py-4 bg-card shadow">
+            <div class="h-2">
+                <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
             </div>
-        </div>
-    </ng-container>
-
-    <!-- Edit mode -->
-    <ng-container *ngIf="editMode">
-
-        <!-- Header -->
-        <div class="relative w-full h-40 sm:h-48 px-8 sm:px-12 bg-accent-100 dark:bg-accent-700">
-            <!-- Background -->
-            <ng-container>
-                <img class="absolute inset-0 object-cover w-full h-full" [src]="'assets/images/cards/19-640x480.jpg'">
-            </ng-container>
-            <!-- Close button -->
-            <div class="flex items-center justify-end w-full max-w-3xl mx-auto pt-6">
-                <button mat-icon-button [matTooltip]="'Close'" [routerLink]="['../']">
-                    <mat-icon class="text-white" [svgIcon]="'heroicons_outline:x'"></mat-icon>
-                </button>
-            </div>
-        </div>
-
-        <!-- Customer form -->
-        <div class="relative flex flex-col flex-auto items-center px-6 sm:px-12">
-            <div class="w-full max-w-3xl">
-                <form [formGroup]="customerForm">
-
-                    <!-- Avatar -->
-                    <div class="flex flex-auto items-end -mt-16">
-                        <div
-                            class="relative flex items-center justify-center w-32 h-32 rounded-full overflow-hidden ring-4 ring-bg-card">
-                            <!-- Upload / Remove avatar -->
-                            <div class="absolute inset-0 bg-black bg-opacity-50 z-10"></div>
-                            <div class="absolute inset-0 flex items-center justify-center z-20">
-                                <div>
-                                    <input id="avatar-file-input"
-                                        class="absolute h-0 w-0 opacity-0 invisible pointer-events-none" type="file"
-                                        [multiple]="false" [accept]="'image/jpeg, image/png'"
-                                        (change)="uploadAvatar(avatarFileInput.files)" #avatarFileInput>
-                                    <label
-                                        class="flex items-center justify-center w-10 h-10 rounded-full cursor-pointer hover:bg-hover"
-                                        for="avatar-file-input" matRipple>
-                                        <mat-icon class="text-white" [svgIcon]="'heroicons_outline:camera'"></mat-icon>
-                                    </label>
-                                </div>
-                                <div>
-                                    <button mat-icon-button (click)="removeAvatar()">
-                                        <mat-icon class="text-white" [svgIcon]="'heroicons_outline:trash'"></mat-icon>
-                                    </button>
-                                </div>
-                            </div>
-                            <!-- Image/Letter -->
-                            <div
-                                class="flex items-center justify-center w-full h-full rounded overflow-hidden uppercase text-8xl font-bold leading-none bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200">
-                                {{customer.customerFamily.charAt(0)}}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Name -->
-
-                    <mat-tab-group #customerTabGroup class="mt-8">
-                    <mat-tab label="Information">
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Company/Shop</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5"
-                                [svgIcon]="'heroicons_solid:office-building'"></mat-icon>
-                            <input matInput required [formControlName]="'companyName'" [placeholder]="'Company/Shop'">
-                        </mat-form-field>
-                    </div>
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
+            <mat-tab-group>
+                <!-- General -->
+                <mat-tab label="General">
+                    <div class="flex flex-col md:flex-row w-full flex-wrap pt-4">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
                             <mat-label>Code</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5" svgIcon="confirmation_number">
-                            </mat-icon>
-                            <input matInput [formControlName]="'customerCode'" [placeholder]="'Code'"
-                                [spellcheck]="false">
+                            <input matInput formControlName="customerCode" maxlength="50" placeholder="Generated when left empty">
+                            <mat-error>Digits only</mat-error>
                         </mat-form-field>
-                    </div>
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
                             <mat-label>Customer Type</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-4" svgIcon="feather:type">
-                            </mat-icon>
-                            <mat-select placeholder="Customer Type" formControlName="customerTypeId" required>
-                                <mat-option *ngFor="let customerType of customerTypes" [value]="customerType.key">
-                                    {{customerType.value}}</mat-option>
+                            <mat-select formControlName="customerTypeId" required>
+                                <mat-option *ngFor="let t of customerTypes" [value]="t.id">{{t.name}}</mat-option>
                             </mat-select>
+                            <mat-error>Customer type is required</mat-error>
                         </mat-form-field>
-                    </div>
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Name</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5"
-                                [svgIcon]="'heroicons_solid:user-circle'"></mat-icon>
-                            <input matInput [formControlName]="'customerName'" required [placeholder]="'Name'"
-                                [spellcheck]="false">
-                        </mat-form-field>
-                    </div>
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Family</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5"
-                                [svgIcon]="'heroicons_solid:user-circle'"></mat-icon>
-                            <input matInput [formControlName]="'customerFamily'" required [placeholder]="'Family'"
-                                [spellcheck]="false">
-                        </mat-form-field>
-                    </div>
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Organization</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-4"
-                                [svgIcon]="'heroicons_solid:office-building'">
-                            </mat-icon>
-                            <mat-select placeholder="Organization" required #orgSel formControlName="organizationId">
-                                <mat-option *ngFor="let organ of organizations" [value]="organ.key"
-                                    (onSelectionChange)="changeOrganization($event)">
-                                    {{organ.value}}</mat-option>
-                            </mat-select>
-                        </mat-form-field>
-                    </div>
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Branch</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-4"
-                                [svgIcon]="'heroicons_solid:office-building'">
-                            </mat-icon>
-                            <mat-select placeholder="Branch" required formControlName="branchId">
-                                <mat-option *ngFor="let branch of branches" [value]="branch.key">
-                                    {{branch.value}}</mat-option>
-                            </mat-select>
-                        </mat-form-field>
-                    </div>
-
-
-                    <!-- Company -->
-
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Credit</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5" svgIcon="mat_outline:credit_card">
-                            </mat-icon>
-                            <input type="number" required matInput [formControlName]="'budgetCredit'"
-                                [placeholder]="'Credit'">
-                        </mat-form-field>
-                    </div>
-
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Phone</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5" svgIcon="heroicons_outline:phone">
-                            </mat-icon>
-                            <input matInput [formControlName]="'phone'" [placeholder]="'Phone'">
-                        </mat-form-field>
-                    </div>
-
-
-
-
-                    <!-- Address -->
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
-                            <mat-label>Address</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5"
-                                [svgIcon]="'heroicons_solid:location-marker'"></mat-icon>
-                            <input matInput required [formControlName]="'address'" [placeholder]="'Address'">
-                        </mat-form-field>
-                    </div>
-
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-no-subscript w-full">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
                             <mat-label>Status</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-4" svgIcon="mat_outline:visibility">
-                            </mat-icon>
-                            <mat-select required placeholder="Select one" formControlName="status">
-                                <mat-option [value]="1">Active</mat-option>
-                                <mat-option [value]="0">Inactive</mat-option>
+                            <mat-select formControlName="status">
+                                <mat-option *ngFor="let s of statuses" [value]="s.statusId">{{s.statusDescription}}</mat-option>
                             </mat-select>
                         </mat-form-field>
                     </div>
-
-
-                    <!-- Birthday -->
-
-
-                    <!-- Notes -->
-                    <div class="mt-8">
-                        <mat-form-field class="fuse-mat-textarea fuse-mat-no-subscript w-full">
-                            <mat-label>Notes</mat-label>
-                            <mat-icon matPrefix class="hidden sm:flex icon-size-5"
-                                [svgIcon]="'heroicons_solid:menu-alt-2'"></mat-icon>
-                            <textarea matInput [formControlName]="'notes'" [placeholder]="'Notes'" [rows]="5"
-                                [spellcheck]="false" matTextareaAutosize></textarea>
+                    <div class="px-3 pb-2 text-secondary">A person needs a name and a family name; otherwise enter a company name.</div>
+                    <div class="flex flex-col md:flex-row w-full flex-wrap">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Name</mat-label>
+                            <input matInput formControlName="customerName" maxlength="100">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Family Name</mat-label>
+                            <input matInput formControlName="customerFamily" maxlength="100">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Company Name</mat-label>
+                            <input matInput formControlName="companyName" maxlength="255">
                         </mat-form-field>
                     </div>
-                    </mat-tab>
-
-                    <!-- Bank Accounts Tab -->
-                    <mat-tab label="Bank Accounts">
-                        <div class="mt-4">
-                            <app-bank-account
-                                [bankAccounts]="bankAccounts"
-                                (bankAccountsChange)="onBankAccountsChange($event)">
-                            </app-bank-account>
-                        </div>
-                    </mat-tab>
-                    </mat-tab-group>
-
-                    <div class="flex items-center flex-wrap content-center w-full py-2">
-                        <div class="w-auto h-auto min-h-15 m-auto">
-                            <fuse-alert *ngIf="_result.succeed" [appearance]="'soft'" [dismissible]="true"
-                                [dismissed]="true" [name]="'successMessage'" [type]="'success'">
-                                <b>Result: </b> {{ _result.message }}.
-                            </fuse-alert>
-                            <fuse-alert *ngIf="!_result.succeed" [appearance]="'soft'" [dismissible]="true"
-                                [dismissed]="true" [name]="'errorMessage'" [type]="'error'">
-                                <b>Result: </b> {{ _result.message }}.
-                            </fuse-alert>
-                        </div>
+                    <div class="flex flex-col md:flex-row w-full flex-wrap">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Organization</mat-label>
+                            <mat-select formControlName="organizationId" (selectionChange)="organizationChanged($event.value)">
+                                <mat-option [value]="null">-</mat-option>
+                                <mat-option *ngFor="let o of organizations" [value]="o.id">{{o.name}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Branch</mat-label>
+                            <mat-select formControlName="branchId">
+                                <mat-option [value]="null">-</mat-option>
+                                <mat-option *ngFor="let b of branches" [value]="b.id">{{b.name}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
                     </div>
-                    <div class="absolute inset-x-0 bottom-0" *ngIf="isLoading">
-                        <mat-progress-bar [mode]="'indeterminate'"></mat-progress-bar>
-                    </div>
-                    <!-- Actions -->
-                    <div
-                        class="flex items-center -mx-6 sm:-mx-12 py-4 pr-4 pl-1 sm:pr-12 sm:pl-7 border-t bg-gray-50 dark:bg-transparent">
-                        <!-- Delete -->
+                </mat-tab>
 
-                        <!-- Cancel -->
-                        <button class="ml-auto" mat-button [matTooltip]="'Cancel'" (click)="toggleEditMode(false)">
-                            Cancel
-                        </button>
-                        <!-- Save -->
-                        <button class="ml-2" mat-flat-button [color]="'primary'" [disabled]="customerForm.invalid"
-                            [matTooltip]="'Save'" (click)="updateCustomer()">
-                            Save
-                        </button>
+                <!-- Sales -->
+                <mat-tab label="Sales">
+                    <div class="flex flex-col md:flex-row w-full flex-wrap pt-4">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Currency</mat-label>
+                            <mat-select formControlName="currencyId">
+                                <mat-option [value]="null">-</mat-option>
+                                <mat-option *ngFor="let c of currencies" [value]="c.id">{{c.name}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>VAT Group</mat-label>
+                            <mat-select formControlName="vatGroupId">
+                                <mat-option [value]="null">-</mat-option>
+                                <mat-option *ngFor="let g of vatGroups" [value]="g.id">{{g.name}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Payment Type</mat-label>
+                            <mat-select formControlName="paymentTypeId">
+                                <mat-option [value]="null">-</mat-option>
+                                <mat-option *ngFor="let p of paymentTypes" [value]="p.id">{{p.name}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Payment Term (days)</mat-label>
+                            <input matInput type="number" min="0" formControlName="dueDate">
+                            <mat-error>Can't be negative</mat-error>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Credit Limit</mat-label>
+                            <input matInput type="number" min="0" formControlName="creditLimit">
+                            <mat-error>Can't be negative</mat-error>
+                        </mat-form-field>
                     </div>
+                </mat-tab>
 
-                </form>
+                <!-- Contact -->
+                <mat-tab label="Contact">
+                    <div class="flex flex-col md:flex-row w-full flex-wrap pt-4">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Mobile / Phone</mat-label>
+                            <input matInput formControlName="phone" maxlength="30" placeholder="Digits, optional leading +">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Landline</mat-label>
+                            <input matInput formControlName="landline" maxlength="30">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Email</mat-label>
+                            <input matInput formControlName="email" maxlength="255">
+                            <mat-error>Please enter a valid email address</mat-error>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-2/3 w-full px-3">
+                            <mat-label>Address</mat-label>
+                            <input matInput formControlName="address" maxlength="500">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Postal Code</mat-label>
+                            <input matInput formControlName="postalCode" maxlength="20">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Province (id)</mat-label>
+                            <input matInput type="number" formControlName="provinceId">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>City (id)</mat-label>
+                            <input matInput type="number" formControlName="cityId">
+                        </mat-form-field>
+                    </div>
+                </mat-tab>
+
+                <!-- Legal -->
+                <mat-tab label="Legal">
+                    <div class="flex flex-col md:flex-row w-full flex-wrap pt-4">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Tax Id</mat-label>
+                            <input matInput formControlName="taxId" maxlength="30">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>National Id (company)</mat-label>
+                            <input matInput formControlName="companyEntityIdentificationNumber" maxlength="30">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Registration Number</mat-label>
+                            <input matInput formControlName="companyRegistrationNumber" maxlength="30">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/3 w-full px-3">
+                            <mat-label>Registration City (id)</mat-label>
+                            <input matInput type="number" formControlName="registryLocationCityId">
+                        </mat-form-field>
+                    </div>
+                </mat-tab>
+            </mat-tab-group>
+
+            <div class="w-full mt-6 flex items-center justify-center">
+                <button mat-flat-button color="primary" type="button" [disabled]="actionDisable" (click)="save()">
+                    {{id > 0 ? 'Update' : 'Register'}}</button>
             </div>
-        </div>
-    </ng-container>
+            <div class="flex items-center flex-wrap content-center w-full py-2">
+                <div class="w-auto h-auto min-h-15 m-auto">
+                    <fuse-alert *ngIf="_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'successMessage'" [type]="'success'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                    <fuse-alert *ngIf="!_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'errorMessage'" [type]="'error'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                </div>
+            </div>
+        </form>
+    </div>
 </div>

@@ -19,8 +19,8 @@ export interface GoodsUnitOption {
 }
 
 /**
- * Goods for an item line (lineType 'IT'), shown as "Raw Material" in the UI - goods will be
- * renamed to raw material later, so the code keeps the current name. Real inventory master
+ * Goods for an item line (lineType 'IT'), shown as "Item" in the UI - goods will be
+ * renamed to item later, so the code keeps the current name. Real inventory master
  * data (TBL_GOODS / TBL_GOODS_UNIT); erp-be only sends id/code/name, not the full goods.
  */
 @Injectable({

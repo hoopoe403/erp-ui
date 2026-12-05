@@ -1,0 +1,136 @@
+<div class="sm:absolute sm:inset-0 flex flex-col flex-auto min-w-0 sm:overflow-hidden bg-card dark:bg-transparent">
+    <!-- Header -->
+    <div class="relative flex flex-col sm:flex-row flex-0 sm:items-center sm:justify-between py-4 px-6 md:px-8 border-b">
+        <div class="absolute inset-x-0 bottom-0" *ngIf="isLoading">
+            <mat-progress-bar [mode]="'indeterminate'"></mat-progress-bar>
+        </div>
+        <div class="flex flex-col">
+            <div class="text-4xl font-extrabold tracking-tight">Item Journals</div>
+            <div class="text-secondary mt-1">Opening balances, adjustments and physical counts</div>
+        </div>
+        <div class="flex flex-shrink-0 items-center mt-6 sm:mt-0 sm:ml-4">
+            <mat-form-field class="fuse-mat-dense fuse-mat-no-subscript min-w-50">
+                <mat-icon matPrefix [svgIcon]="'heroicons_outline:search'"></mat-icon>
+                <input [autocomplete]="'off'" [formControl]="searchInputControl" matInput [placeholder]="'Search'">
+                <mat-icon matPostfix (click)="journalAdvancedSearch.toggle()" matTooltip="Advanced Search" class="cursor-pointer">
+                    settings
+                </mat-icon>
+            </mat-form-field>
+            <button class="ml-4" mat-flat-button [color]="'primary'" [routerLink]="['/inventory/item-journal/details']">
+                <mat-icon [svgIcon]="'heroicons_outline:plus'"></mat-icon>
+                <span class="ml-2 mr-1">Add</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="flex flex-auto overflow-hidden">
+        <div class="flex flex-col flex-auto overflow-hidden sm:overflow-y-auto">
+            <div class="grid">
+                <div class="item-journal-grid z-10 sticky top-0 grid gap-4 py-4 px-6 md:px-8 shadow text-md font-semibold text-secondary bg-gray-50 dark:bg-black dark:bg-opacity-5">
+                    <div>Number</div>
+                    <div class="hidden lg:block">Type</div>
+                    <div class="hidden lg:block">Posting Date</div>
+                    <div>Description</div>
+                    <div class="hidden lg:block">Status</div>
+                    <div>More</div>
+                </div>
+                <ng-container *ngIf="filteredJournals.length > 0; else noJournals">
+                    <ng-container *ngFor="let journal of filteredJournals; trackBy: trackByFn">
+                        <div class="item-journal-grid grid items-center gap-4 py-3 px-6 md:px-8 border-b cursor-pointer hover:bg-gray-100 dark:hover:bg-hover"
+                            (click)="rowClicked(journal)">
+                            <div class="truncate font-medium">{{journal.journalNumber}}</div>
+                            <div class="hidden lg:block truncate">{{journal.journalTypeName}}</div>
+                            <div class="hidden lg:block">{{journal.postingDate | date:'yyyy/MM/dd'}}</div>
+                            <div class="truncate">{{journal.description || '-'}}</div>
+                            <div class="hidden lg:block">
+                                <p style="width: fit-content;" class="p-1 rounded block truncate text-white" [ngClass]="journal.statusColor || 'bg-gray-500'">
+                                    {{journal.statusDescription}}</p>
+                            </div>
+                            <div>
+                                <button mat-icon-button class="info" [color]="'primary'"
+                                    (click)="$event.stopPropagation(); selectedInfoRow = journal" [matMenuTriggerFor]="infoMenu">
+                                    <mat-icon class="icon-size-5">info</mat-icon>
+                                </button>
+                            </div>
+                        </div>
+                    </ng-container>
+                </ng-container>
+            </div>
+        </div>
+    </div>
+    <ng-template #noJournals>
+        <div *ngIf="!isLoading" class="p-8 sm:p-16 border-t text-4xl font-semibold tracking-tight text-center">
+            {{loadError || 'There are no journals!'}}
+        </div>
+    </ng-template>
+</div>
+
+<mat-menu #infoMenu="matMenu" xPosition="before">
+    <div class="p-2">
+        <h4 class="mb-1 text-gray-900 font-bold text-xl">{{selectedInfoRow.journalNumber}}</h4>
+        <div class="flex flex-col mb-1" *ngIf="selectedInfoRow.postedByName">
+            <span class="text-gray-400 text-sm">Posted By</span>
+            <p>{{selectedInfoRow.postedByName}} - {{selectedInfoRow.postedDate | date:'yyyy/MM/dd HH:mm'}}</p>
+        </div>
+        <div class="flex flex-col mb-1">
+            <span class="text-gray-400 text-sm">Last Changed By</span>
+            <p>{{selectedInfoRow.userFullName || '-'}}</p>
+        </div>
+        <div class="flex flex-col mb-1">
+            <span class="text-gray-400 text-sm">Update Date & time</span>
+            <p class="text-gray-900">{{selectedInfoRow.changeDate | date:'yyyy/MM/dd HH:mm'}}</p>
+        </div>
+    </div>
+</mat-menu>
+
+<!-- Advanced search -->
+<fuse-drawer class="w-screen min-w-screen sm:w-80 sm:min-w-80" fixed transparentOverlay [mode]="'over'"
+    [name]="'journalAdvancedSearch'" [position]="'left'" #journalAdvancedSearch>
+    <div class="flex flex-col w-full" fuseScrollbar>
+        <div class="bg-gray-900 relative h-14 max-h-14 z-10 w-full">
+            <div class="inset-y-0 left-0 flex w-1/2">
+                <mat-icon class="mt-4 ml-1 text-white flex-auto" [svgIcon]="'heroicons_outline:search'"></mat-icon>
+                <h3 class="ml-2 mt-4 text-white flex-auto"><span>Advanced Search</span></h3>
+            </div>
+            <div class="inline-block">
+                <mat-icon class="mt-3 mr-2 absolute inset-y-0 right-0 cursor-pointer text-white" (click)="journalAdvancedSearch.toggle()">close</mat-icon>
+            </div>
+        </div>
+        <form [formGroup]="frmAdvancedSearch">
+            <div class="pt-8 px-4 pb-4">
+                <div class="border border-solid border-gray-200 rounded-sm flex flex-initial flex-col relative mb-10 pt-4 px-4 pb-3">
+                    <h2 class="absolute -top-2.5 left-1.5 m-0 px-2 bg-white">Search Fields</h2>
+                    <mat-form-field appearance="outline" class="w-full">
+                        <mat-label>Journal Type</mat-label>
+                        <mat-select formControlName="journalTypeId">
+                            <mat-option [value]="null">All types</mat-option>
+                            <mat-option *ngFor="let t of journalTypes" [value]="t.itemJournalTypeId">{{t.itemJournalTypeName}}</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="w-full">
+                        <mat-label>Status</mat-label>
+                        <mat-select formControlName="statusIdList" multiple placeholder="All statuses">
+                            <mat-option *ngFor="let s of statuses" [value]="s.statusId">{{s.statusDescription}}</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="w-full">
+                        <mat-label>Posting Date From</mat-label>
+                        <input matInput type="date" formControlName="postingDateFrom">
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="w-full">
+                        <mat-label>Posting Date To</mat-label>
+                        <input matInput type="date" formControlName="postingDateTo">
+                    </mat-form-field>
+                </div>
+                <div class="flex flex-row w-full">
+                    <div class="py-2 w-1/2 pl-10 items-center align-middle">
+                        <button mat-raised-button style="color: darkgreen" (click)="advancedSearch(); journalAdvancedSearch.close()">Apply</button>
+                    </div>
+                    <div class="py-2 w-1/2 items-center align-middle">
+                        <button mat-raised-button style="color: darkred" (click)="resetAdvancedSearch(); journalAdvancedSearch.close()">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</fuse-drawer>

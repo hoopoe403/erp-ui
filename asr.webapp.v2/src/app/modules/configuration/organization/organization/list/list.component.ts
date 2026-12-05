@@ -103,11 +103,17 @@ export class OrganizationListComponent implements OnInit, OnDestroy {
     private getOrganizations(orgInfo: Organization) {
         this.orgService.getOrganizations(orgInfo)
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((organization: any) => {
-                this.organizations$ = organization.data;
-                this.organizations = organization.data;
-                this._changeDetectorRef.markForCheck();
-                this.isLoading = false;
+            .subscribe({
+                next: (list) => {
+                    this.organizations$ = list.organizations || [];
+                    this.organizations = list.organizations || [];
+                    this._changeDetectorRef.markForCheck();
+                    this.isLoading = false;
+                },
+                error: () => {
+                    this.isLoading = false;
+                    this._changeDetectorRef.markForCheck();
+                }
             });
     }
 

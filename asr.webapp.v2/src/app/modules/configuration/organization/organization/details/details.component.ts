@@ -10,6 +10,12 @@ import { ActivatedRoute } from '@angular/router';
 import { takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 import { FuseAlertService } from '@fuse/components/alert';
+import { AppLogoService } from 'app/core/app-logo/app-logo.service';
+import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
+
+/** What the backend accepts (OrganizationLogoRule) - checked here only to answer sooner. */
+const LOGO_MAX_BYTES = 500 * 1024;
+const LOGO_TYPES = ['image/png', 'image/jpeg'];
 
 
 @Component({
@@ -29,7 +35,12 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
     frmOrgInfo: FormGroup;
     frmFileUploader: FormGroup;
     newItemName = '';
-    selectedFile = null;
+    selectedFile: File | null = null;
+    logoPreviewUrl: SafeUrl | null = null;
+    logoMessage: string | null = null;
+    logoMessageIsError = false;
+    isUploadingLogo = false;
+    private _logoObjectUrl: string | null = null;
     _result: OpResult = new OpResult();
 
     name = 'Angular';
@@ -59,7 +70,9 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
         private http: HttpClient,
         private route: ActivatedRoute,
         private _changeDetectorRef: ChangeDetectorRef,
-        private _fuseAlertService: FuseAlertService
+        private _fuseAlertService: FuseAlertService,
+        private _appLogoService: AppLogoService,
+        private _sanitizer: DomSanitizer
     ) {
 
         // Set the default
@@ -86,6 +99,7 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
     ngOnDestroy(): void {
         this._unsubscribeAll.next();
         this._unsubscribeAll.complete();
+        this.setLogoPreview(null);
     }
     private showAlert(name: string): void {
         this._fuseAlertService.show(name);
@@ -99,8 +113,9 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
         this.frmOrgInfo.controls["organizationName"].setValue(this.organization.organizationName);
         this.frmOrgInfo.controls["organizationCode"].setValue(this.organization.organizationCode);
         this.frmOrgInfo.controls["organizationDescription"].setValue(this.organization.organizationDescription);
-        this.frmOrgInfo.controls["status"].setValue(this.organization.status);
-        this.frmOrgInfo.controls["isBeneficiary"].setValue(this.organization.isBeneficiary);
+        // STATUS is 1 (active) / 0 (inactive); the form shows it as the "Active" checkbox.
+        this.frmOrgInfo.controls["status"].setValue(this.organization.status === 1);
+        this.frmOrgInfo.controls["isBeneficiary"].setValue(!!this.organization.isBeneficiary);
         this.organization.organizationId = this.Id;
     }
 
@@ -108,8 +123,8 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
         this.organization.organizationName = this.frmOrgInfo.controls["organizationName"].value;
         this.organization.organizationCode = this.frmOrgInfo.controls["organizationCode"].value;
         this.organization.organizationDescription = this.frmOrgInfo.controls["organizationDescription"].value;
-        this.organization.status = this.frmOrgInfo.controls["status"].value;
-        this.organization.isBeneficiary = this.frmOrgInfo.controls["isBeneficiary"].value;
+        this.organization.status = this.frmOrgInfo.controls["status"].value ? 1 : 0;
+        this.organization.isBeneficiary = !!this.frmOrgInfo.controls["isBeneficiary"].value;
 
     }
     private GetById() {
@@ -118,10 +133,14 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
 
         if (this.Id > 0) {
             this.pageType = 'edit';
-            this.organizationService.getOrganizationById(this.Id.toString()).subscribe(res => {
-                this.organization = res.data;
-                this.isLoading = false;
-                this.setControlsValues();
+            this.organizationService.getOrganizationById(this.Id).subscribe({
+                next: (organization) => {
+                    this.organization = organization;
+                    this.isLoading = false;
+                    this.setControlsValues();
+                    this.loadCurrentLogo();
+                },
+                error: (err) => this.showResult(false, OrganizationService.errorDetail(err) || 'Could not load the organization')
             });
 
         } else {
@@ -178,16 +197,16 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
 
         this.organizationService.create(this.organization)
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((organization: any) => {
-                this._result.succeed = organization.succeed;
-                this._result.message = organization.data;
-                if (this._result.succeed)
-                    this.showAlert('successMessage');
-                else
-                    this.showAlert('errorMessage');
-
-                this._changeDetectorRef.markForCheck();
-                this.isLoading = false;
+            .subscribe({
+                next: (created) => {
+                    // Now an existing organization: a second save must edit it, not create a duplicate.
+                    this.organization = created;
+                    this.Id = created.organizationId;
+                    this.pageType = 'edit';
+                    this.setControlsValues();
+                    this.showResult(true, 'Organization saved');
+                },
+                error: (err) => this.showResult(false, OrganizationService.errorDetail(err) || 'Could not save the organization')
             });
 
     }
@@ -198,17 +217,24 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
         this.isLoading = true;
         this.organizationService.edit(this.organization)
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((organization: any) => {
-                this._result.succeed = organization.succeed;
-                this._result.message = organization.message;
-                if (this._result.succeed)
-                    this.showAlert('successMessage');
-                else
-                    this.showAlert('errorMessage');
-                this._changeDetectorRef.markForCheck();
-                this.isLoading = false;
+            .subscribe({
+                next: (updated) => {
+                    this.organization = updated;
+                    this.setControlsValues();
+                    this.showResult(true, 'Organization saved');
+                },
+                error: (err) => this.showResult(false, OrganizationService.errorDetail(err) || 'Could not save the organization')
             });
 
+    }
+
+    /** A save/load result in the form's alert: the backend's own text (RFC 7807 detail) for an error. */
+    private showResult(succeed: boolean, message: string): void {
+        this._result.succeed = succeed;
+        this._result.message = message;
+        this.showAlert(succeed ? 'successMessage' : 'errorMessage');
+        this.isLoading = false;
+        this._changeDetectorRef.markForCheck();
     }
 
     gotoupload() {
@@ -228,26 +254,75 @@ export class OrganizationDetailsComponent implements OnInit, OnDestroy {
 
 
 
-    sendFile(orgId: string) {
-        const file = new FormData();
-        file.append('orgId', orgId);
-        file.append('file', this.selectedFile);
-
-        /*   this.api.uploadLogo(file).subscribe((data: any) => {
-              this.resData = data;
-  
-          }); */
-
-
+    /** A file picked in the Logo tab: previewed at once, uploaded on "Upload". */
+    onLogoSelected(files: FileList | null): void {
+        const file = files && files[0];
+        if (!file) {
+            return;
+        }
+        if (LOGO_TYPES.indexOf(file.type) < 0) {
+            this.showLogoMessage('The logo must be a PNG or JPEG image', true);
+            return;
+        }
+        if (file.size > LOGO_MAX_BYTES) {
+            this.showLogoMessage('The logo must be at most 500 KB', true);
+            return;
+        }
+        this.selectedFile = file;
+        this.showLogoMessage(null, false);
+        this.setLogoPreview(URL.createObjectURL(file));
     }
 
-    uploadFile(event) {
-        for (let index = 0; index < event.length; index++) {
-            const element = event[index];
-            this.files.push(element.name)
+    uploadLogo(): void {
+        if (!this.selectedFile || !(this.Id > 0)) {
+            return;
         }
+        this.isUploadingLogo = true;
+        this.organizationService.uploadLogo(this.Id, this.selectedFile)
+            .pipe(takeUntil(this._unsubscribeAll))
+            .subscribe({
+                next: (updated) => {
+                    this.organization = updated;
+                    this.selectedFile = null;
+                    this.isUploadingLogo = false;
+                    this.showLogoMessage('Logo uploaded', false);
+                    this._appLogoService.refresh();
+                },
+                error: (err) => {
+                    this.isUploadingLogo = false;
+                    this.showLogoMessage(OrganizationService.errorDetail(err) || 'Could not upload the logo', true);
+                }
+            });
+    }
 
-        this.selectedFile = event[0];
+    /** The stored logo, if any - a 404 just means there is none yet. */
+    private loadCurrentLogo(): void {
+        if (!this.organization.logo) {
+            this.setLogoPreview(null);
+            return;
+        }
+        this.organizationService.getLogo(this.Id)
+            .pipe(takeUntil(this._unsubscribeAll))
+            .subscribe({
+                next: (image) => this.setLogoPreview(URL.createObjectURL(image)),
+                error: () => this.setLogoPreview(null)
+            });
+    }
+
+    private setLogoPreview(objectUrl: string | null): void {
+        if (this._logoObjectUrl) {
+            URL.revokeObjectURL(this._logoObjectUrl);
+        }
+        this._logoObjectUrl = objectUrl;
+        // Our own blob: URL - Angular 13's sanitizer would otherwise mark it unsafe.
+        this.logoPreviewUrl = objectUrl ? this._sanitizer.bypassSecurityTrustUrl(objectUrl) : null;
+        this._changeDetectorRef.markForCheck();
+    }
+
+    private showLogoMessage(message: string | null, isError: boolean): void {
+        this.logoMessage = message;
+        this.logoMessageIsError = isError;
+        this._changeDetectorRef.markForCheck();
     }
 
     deleteAttachment(index) {

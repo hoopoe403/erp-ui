@@ -5,12 +5,14 @@ import { FuseCardModule } from '@fuse/components/card';
 import { SharedModule } from 'app/shared/shared.module';
 import { AuthSignOutComponent } from 'app/modules/auth/sign-out/sign-out.component';
 import { authSignOutRoutes } from 'app/modules/auth/sign-out/sign-out.routing';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 
 @NgModule({
     declarations: [
         AuthSignOutComponent
     ],
     imports     : [
+        AppLogoModule,
         RouterModule.forChild(authSignOutRoutes),
         MatButtonModule,
         FuseCardModule,

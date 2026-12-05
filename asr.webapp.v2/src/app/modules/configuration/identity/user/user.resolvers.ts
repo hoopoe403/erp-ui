@@ -8,7 +8,7 @@ import {
 import { Observable, throwError } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { UserService } from "app/modules/configuration/identity/user/user.service";
-import { User } from "app/modules/configuration/identity/user/user.types";
+import { User, UserList } from "app/modules/configuration/identity/user/user.types";
 import { Paging } from "app/core/type/paging/paging.type";
 
 @Injectable({
@@ -33,7 +33,7 @@ export class UserResolver implements Resolve<any> {
   resolve(
     route: ActivatedRouteSnapshot,
     state: RouterStateSnapshot
-  ): Observable<User[]> {
+  ): Observable<UserList> {
     let pagination: Paging = new Paging();
     pagination.flag = true;
     pagination.length = 0;

@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  ElementRef,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -10,22 +9,13 @@ import {
 } from "@angular/core";
 import { MatPaginator, PageEvent } from "@angular/material/paginator";
 import { MatSort } from "@angular/material/sort";
-import { SelectionModel } from "@angular/cdk/collections";
-import { Subject, merge, Observable, forkJoin, fromEvent } from "rxjs";
-import {
-  debounceTime,
-  switchMap,
-  map,
-  distinctUntilChanged,
-} from "rxjs/operators";
-import { takeUntil } from "rxjs/operators";
+import { Subject, merge, Observable, forkJoin, of } from "rxjs";
+import { catchError, debounceTime, distinctUntilChanged, switchMap, takeUntil } from "rxjs/operators";
 import { fuseAnimations } from "../../../../../@fuse/animations";
 import { WarehouseService } from "../warehouse.service";
 import { Paging } from "app/core/type/paging/paging.type";
 import { FormControl, FormGroup } from "@angular/forms";
-import { MatMenuTrigger } from "@angular/material/menu";
-import { Warehouse } from "../warehouse.types";
-import { Units } from "app/modules/configuration/measurement/unit/unit.types";
+import { Warehouse, WarehouseSearch, WarehouseStatusOption, WAREHOUSE_DEFAULT_STATUSES } from "../warehouse.types";
 
 @Component({
   selector: "warehouse-list",
@@ -58,267 +48,160 @@ import { Units } from "app/modules/configuration/measurement/unit/unit.types";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WarehouseListComponent implements OnInit, OnDestroy {
-  protected _onDestroy = new Subject<void>();
   @ViewChild(MatPaginator) private _paginator: MatPaginator;
   @ViewChild(MatSort) private _sort: MatSort;
   pagination: Paging;
-  selection = new SelectionModel<any>(true, []);
-  warehouseInfo: Warehouse;
-  dimUnitData: Array<Units>;
-  massUnitData: Array<Units>;
-  statuses = [];
-  defaultStatuses = [];
+  search: WarehouseSearch = new WarehouseSearch();
+  statuses: WarehouseStatusOption[] = WAREHOUSE_DEFAULT_STATUSES;
   frmAdvancedSearch = new FormGroup({
     Code: new FormControl(),
     Name: new FormControl(),
     status: new FormControl(),
-    length: new FormControl(),
-    width: new FormControl(),
-    height: new FormControl(),
-    dimensionUnit: new FormControl(),
-    weight: new FormControl(),
-    weightUnit: new FormControl(),
   });
-
   searchInputControl: FormControl = new FormControl();
-
-  @ViewChild(MatMenuTrigger) trigger: MatMenuTrigger;
-  @ViewChild('filter', { static: true }) filter: ElementRef;
-  // Private
-  private _unsubscribeAll: Subject<any> = new Subject<any>();
   isLoading: boolean;
-
-  constructor(
-    private service: WarehouseService,
-    private cdr: ChangeDetectorRef,
-    private _changeDetectorRef: ChangeDetectorRef
-  ) {
-    //this._unsubscribeAll = new Subject();
-
-    this.warehouseInfo = new Warehouse();
-  }
-
-  // -----------------------------------------------------------------------------------------------------
-  // @ Lifecycle hooks
-  // -----------------------------------------------------------------------------------------------------
-  isOverlayOpen: boolean = true;
   selectedInfoRow: Warehouse = new Warehouse();
-
   warehouses: Array<Warehouse> = [];
+  private allWarehouses: Array<Warehouse> = [];
+  private _unsubscribeAll: Subject<any> = new Subject<any>();
+
+  constructor(private service: WarehouseService, private _changeDetectorRef: ChangeDetectorRef) {
+  }
 
   get warehouses$(): Observable<Warehouse[]> {
     return this.service.warehouses$;
   }
-  /**
-   * On init
-   */
+
   ngOnInit(): void {
     this.isLoading = true;
-    this.service.pagination$
-      .pipe(takeUntil(this._unsubscribeAll))
-      .subscribe((pagination: Paging) => {
-        // Update the pagination
+    this.service.pagination$.pipe(takeUntil(this._unsubscribeAll)).subscribe((pagination: Paging) => {
+      if (pagination)
         this.pagination = pagination;
+      this._changeDetectorRef.markForCheck();
+    });
 
-        // Mark for check
-        this._changeDetectorRef.markForCheck();
-      });
+    this.service.warehouses$.pipe(takeUntil(this._unsubscribeAll)).subscribe(items => {
+      this.allWarehouses = items || [];
+      this.applyQuickFilter();
+    });
 
-    fromEvent(this.filter.nativeElement, 'keyup')
-      .pipe(
-        takeUntil(this._unsubscribeAll),
-        debounceTime(150),
-        distinctUntilChanged()
-      )
-      .subscribe(() => {
-        if (!this.warehouses)
-          return;
+    // The search box sits inside *transloco, so it doesn't exist yet in ngOnInit - follow its form control instead
+    this.searchInputControl.valueChanges
+      .pipe(takeUntil(this._unsubscribeAll), debounceTime(150), distinctUntilChanged())
+      .subscribe(() => this.applyQuickFilter());
 
-
-        this.warehouses$.pipe(map(items => items.filter(x =>
-          x.warehouseCode.toString().includes(this.filter.nativeElement.value) ||
-          x.warehouseName.toLowerCase().includes(this.filter.nativeElement.value) ||
-          x.ownerName.toLowerCase().includes(this.filter.nativeElement.value) ||
-          x.ownerTypeName.toLowerCase().includes(this.filter.nativeElement.value) ||
-          x.status.toString().includes(this.filter.nativeElement.value)))).subscribe(elements => {
-            this.warehouses = elements as Warehouse[];
-            this._changeDetectorRef.markForCheck();
-            this.cdr.detectChanges();
-          });
-      });
     this.loadData();
   }
 
-  private setPaginatorAndSort(): void {
-    if (this._sort && this._paginator) {
-      // Set the initial sort
-      this._sort.sort({
-        id: "",
-        start: "desc",
-        disableClear: true,
-      });
-
-      // Mark for check
-      this._changeDetectorRef.markForCheck();
-
-      // If the user changes the sort order...
-      this._sort.sortChange
-        .pipe(takeUntil(this._unsubscribeAll))
-        .subscribe(() => {
-          // Reset back to the first page
-          this._paginator.pageIndex = 0;
-        });
-
-      // Get products if sort or page changes
-      merge(this._sort.sortChange, this._paginator.page)
-        .pipe(
-          switchMap(() => {
-            this.isLoading = true;
-            this.pagination.order = this._sort.direction;
-            this.pagination.sort = this._sort.active;
-            this.warehouseInfo.page = this.pagination;
-            return this.service.getWarehouses(this.warehouseInfo);
-          }),
-          map(() => {
-            this.isLoading = false;
-          })
-        )
-        .subscribe();
-    }
-  }
-
-  /**
-   * On destroy
-   */
   ngOnDestroy(): void {
-    // Unsubscribe from all subscriptions
-    this._unsubscribeAll.next();
+    this._unsubscribeAll.next(null);
     this._unsubscribeAll.complete();
     this.service.disposeWarehouses$();
     this.service.disponsePaginator$();
   }
-  private setForkJoinValues(values: Array<any>): void {
-    this.warehouses = values[0].data.warehouses;
-    this.dimUnitData = values[1].data.filter(x => x.unitType === 1);
-    this.massUnitData  = values[1].data.filter(x => x.unitType === 2);
-    this.statuses = values[2].data;
-    this.defaultStatuses = [];
-    this.statuses.forEach((element) => {
-      if (element.isDefault === 1) this.defaultStatuses.push(element.statusId);
-    });
-    this.frmAdvancedSearch.controls["status"].setValue(this.defaultStatuses);
-    this.warehouseInfo.statusIdList = this.defaultStatuses;
-    this._changeDetectorRef.markForCheck();
-    this.cdr.detectChanges();
-    this.setPaginatorAndSort();
-  }
-  private loadData(): void {
-    forkJoin(
-      this.getWarehousesOnInit(),
-      this.getUnits(),
-      this.getStatuses()
-    ).subscribe((res) => {
-      this.setForkJoinValues(res);
-      this.isLoading = false;
-      this.cdr.detectChanges();
-    });
-  }
-  private getStatuses(): Observable<any> {
-    return this.service.getStatuses();
-  }
-  setStatusValue(event: {
-    isUserInput: any;
-    source: { value: any; selected: any };
-  }) {
-    if (event.isUserInput) {
-      if (event.source.value != 0 && event.source.selected) {
-        this.warehouseInfo.statusIdList.push(event.source.value);
-      } else if (event.source.value != 0 && !event.source.selected) {
-        const index: number = this.warehouseInfo.statusIdList.indexOf(
-          event.source.value
-        );
-        if (index !== -1) this.warehouseInfo.statusIdList.splice(index, 1);
-        this.frmAdvancedSearch.controls["status"].setValue(
-          this.warehouseInfo.statusIdList
-        );
-      }
-    }
-  }
-  private getUnits(): Observable<any> {
-    return this.service.getUnits();
+
+  setStatusValue(): void {
+    this.search.statusIdList = this.frmAdvancedSearch.controls["status"].value || [];
   }
 
-
-  private getWarehouses(warehouseInfo: Warehouse) {
-    this.isLoading = true;
-    this.service
-      .getWarehouses(warehouseInfo)
-      .pipe(takeUntil(this._unsubscribeAll))
-      .subscribe((warehouses: any) => {
-        this.warehouses = warehouses.data.warehouses;
-        this.isLoading = false;
-        this._changeDetectorRef.markForCheck();
-        this.cdr.detectChanges();
-      });
-  }
-
-  private getWarehousesOnInit(): Observable<any> {
-    this.pagination = new Paging();
-    this.pagination.flag = true;
-    this.pagination.length = 0;
-    this.pagination.order = "desc";
-    this.pagination.pageNumber = 1;
-    this.pagination.pageSize = 400;
-    this.pagination.sort = "";
-    this.warehouseInfo.page = this.pagination;
-    return this.service.getWarehousesOnInit(this.warehouseInfo);
-  }
-  public warehouseSearch() {
-    this.warehouseInfo.warehouseCode =
-      this.frmAdvancedSearch.controls["Code"].value;
-    this.warehouseInfo.warehouseName =
-      this.frmAdvancedSearch.controls["Name"].value;
-    this.warehouseInfo.warehouseLength =
-      this.frmAdvancedSearch.controls["length"].value;
-    this.warehouseInfo.warehouseWidth =
-      this.frmAdvancedSearch.controls["width"].value;
-    this.warehouseInfo.warehouseHeight =
-      this.frmAdvancedSearch.controls["height"].value;
-    this.warehouseInfo.dimensiondUnitName =
-      this.frmAdvancedSearch.controls["dimensionUnit"].value;
-    this.warehouseInfo.weightCapacity =
-      this.frmAdvancedSearch.controls["weight"].value;
-    this.warehouseInfo.weightUnitId =
-      this.frmAdvancedSearch.controls["weightUnit"].value;
+  warehouseSearch(): void {
+    this.search.warehouseCode = this.frmAdvancedSearch.controls["Code"].value;
+    this.search.warehouseName = this.frmAdvancedSearch.controls["Name"].value;
+    this.search.statusIdList = this.frmAdvancedSearch.controls["status"].value || [];
     this.pagination.flag = true;
     this.pagination.pageNumber = 1;
     this.pagination.length = 0;
-    this.warehouseInfo.page = this.pagination;
-    this.getWarehouses(this.warehouseInfo);
+    this.getWarehouses();
   }
 
-  public resetAdvancedSearch() {
+  resetAdvancedSearch(): void {
     this.frmAdvancedSearch.controls["Code"].setValue(null);
-    this.frmAdvancedSearch.controls["Name"].setValue("");
-    this.frmAdvancedSearch.controls["status"].setValue("");
-    this.frmAdvancedSearch.controls["length"].setValue("");
-    this.frmAdvancedSearch.controls["width"].setValue("");
-    this.frmAdvancedSearch.controls["height"].setValue("");
-    this.frmAdvancedSearch.controls["dimensionUnit"].setValue(null);
-    this.frmAdvancedSearch.controls["weight"].setValue("");
-    this.frmAdvancedSearch.controls["weightUnit"].setValue("");
-
+    this.frmAdvancedSearch.controls["Name"].setValue(null);
+    this.frmAdvancedSearch.controls["status"].setValue([]);
   }
 
-  handlePageEvent(event: PageEvent) {
+  handlePageEvent(event: PageEvent): void {
     this.pagination.length = event.length;
     this.pagination.pageSize = event.pageSize;
     this.pagination.pageNumber = event.pageIndex + 1;
     this.pagination.flag = false;
-    this.warehouseInfo.page = this.pagination;
-    this.getWarehouses(this.warehouseInfo);
+    this.getWarehouses();
   }
-  trackByFn(index: number, item: any): any {
-    return item.id || index;
+
+  trackByFn(index: number, item: Warehouse): any {
+    return item.warehouseId || index;
+  }
+
+  // -----------------------------------------------------------------------------------------------------
+  // @ Private methods
+  // -----------------------------------------------------------------------------------------------------
+
+  private loadData(): void {
+    this.pagination = new Paging();
+    this.pagination.flag = true;
+    this.pagination.length = 0;
+    this.pagination.order = "asc";
+    this.pagination.pageNumber = 1;
+    this.pagination.pageSize = 400;
+    this.pagination.sort = "warehouseName";
+    this.search.page = this.pagination;
+    forkJoin([
+      this.service.getWarehousesOnInit(this.search).pipe(catchError(() => of(null))),
+      this.service.getStatuses().pipe(catchError(() => of(WAREHOUSE_DEFAULT_STATUSES))),
+    ]).subscribe(([, statuses]) => {
+      this.statuses = statuses;
+      const defaults = statuses.filter(s => s.isDefault === 1).map(s => s.statusId);
+      this.frmAdvancedSearch.controls["status"].setValue(defaults);
+      this.search.statusIdList = defaults;
+      this.isLoading = false;
+      // Render the list first: the sort header and paginator only exist once it is on screen
+      this._changeDetectorRef.detectChanges();
+      this.setPaginatorAndSort();
+    });
+  }
+
+  private setPaginatorAndSort(): void {
+    if (!this._sort || !this._paginator)
+      return;
+    this._sort.sortChange.pipe(takeUntil(this._unsubscribeAll)).subscribe(() => this._paginator.pageIndex = 0);
+    merge(this._sort.sortChange, this._paginator.page)
+      .pipe(
+        takeUntil(this._unsubscribeAll),
+        switchMap(() => {
+          this.isLoading = true;
+          this.pagination.order = this._sort.direction;
+          this.pagination.sort = this._sort.active;
+          this.search.page = this.pagination;
+          return this.service.getWarehouses(this.search).pipe(catchError(() => of(null)));
+        })
+      )
+      .subscribe(() => {
+        this.isLoading = false;
+        this._changeDetectorRef.markForCheck();
+      });
+  }
+
+  private getWarehouses(): void {
+    this.isLoading = true;
+    this.search.page = this.pagination;
+    this.service.getWarehouses(this.search).pipe(takeUntil(this._unsubscribeAll)).subscribe({
+      next: () => {
+        this.isLoading = false;
+        this._changeDetectorRef.markForCheck();
+      },
+      error: () => {
+        this.isLoading = false;
+        this._changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  /** The search box filters the loaded page on the client. */
+  private applyQuickFilter(): void {
+    const text = (this.searchInputControl.value || '').toLowerCase();
+    const has = (value: any) => value !== null && value !== undefined && String(value).toLowerCase().includes(text);
+    this.warehouses = !text ? this.allWarehouses : this.allWarehouses.filter(x =>
+      has(x.warehouseCode) || has(x.warehouseName) || has(x.ownerName) || has(x.branchName) || has(x.statusDescription));
+    this._changeDetectorRef.markForCheck();
   }
 }

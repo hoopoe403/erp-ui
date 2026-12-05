@@ -35,6 +35,7 @@ import { NumberToPersianPipe } from './number-to-persian.pipe';
 import { PersianMonthNamePipe } from './persian-month-name.pipe';
 import { DecimalPipe } from '@angular/common';
 import { ExcelService } from '../../../shared/excel/excel.service';
+import { AppLogoModule } from 'app/core/app-logo/app-logo.module';
 
 @NgModule({
     declarations: [
@@ -45,6 +46,7 @@ import { ExcelService } from '../../../shared/excel/excel.service';
         PersianMonthNamePipe
     ],
     imports: [
+        AppLogoModule,
         MatSnackBarModule,
         MatCheckboxModule,
         MatTreeModule,

@@ -1,0 +1,125 @@
+<div class="absolute inset-0 flex flex-col min-w-0 overflow-hidden">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between p-3 sm:px-10 bg-card dark:bg-transparent">
+        <div class="flex flex-wrap items-center font-medium">
+            <a [routerLink]="['/inventory/transfer']" class="whitespace-nowrap text-primary-500 cursor-pointer">Transfers</a>
+            <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'"></mat-icon>
+            <span>{{titleInfo}}</span>
+            <p *ngIf="transfer.statusDescription" class="ml-3 p-1 rounded text-white text-sm" [ngClass]="transfer.statusColor || 'bg-gray-500'">
+                {{transfer.statusDescription}}</p>
+        </div>
+    </div>
+
+    <div class="flex-auto px-6 py-3" fuseScrollbar>
+        <form [formGroup]="form" class="flex flex-col rounded-md px-8 py-4 bg-card shadow">
+            <div class="h-2">
+                <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
+            </div>
+
+            <!-- Header -->
+            <div class="flex flex-col md:flex-row w-full flex-wrap">
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Posting Date</mat-label>
+                    <input matInput type="date" formControlName="postingDate">
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Document Date</mat-label>
+                    <input matInput type="date" formControlName="documentDate">
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Reference</mat-label>
+                    <input matInput formControlName="referenceNo" maxlength="50" placeholder="e.g. delivery note no.">
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Description</mat-label>
+                    <input matInput formControlName="description" maxlength="500" placeholder="e.g. Materials for this week's production">
+                </mat-form-field>
+            </div>
+            <div class="px-3 pb-3 text-secondary">Each row moves its quantity out of the From warehouse and into the To warehouse when you post.</div>
+
+            <!-- Rows -->
+            <div formArrayName="lines" class="flex flex-col">
+                <div *ngFor="let row of lines.controls; let i = index" [formGroupName]="i"
+                    class="flex flex-col md:flex-row flex-wrap items-start border-t pt-3">
+                    <div class="w-8 pt-4 px-1 text-secondary">{{i + 1}}</div>
+                    <mat-form-field appearance="outline" floatLabel="always" class="md:w-56 w-full px-1">
+                        <mat-label>Material / Product</mat-label>
+                        <mat-select formControlName="itemKey" (selectionChange)="itemChanged(i, $event.value)">
+                            <mat-optgroup *ngIf="products.length" label="Products">
+                                <mat-option *ngFor="let it of products" [value]="it.key">{{it.code}} - {{it.name}}</mat-option>
+                            </mat-optgroup>
+                            <mat-optgroup label="Materials">
+                                <mat-option *ngFor="let it of materials" [value]="it.key">{{it.code}} - {{it.name}}</mat-option>
+                            </mat-optgroup>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" floatLabel="always" class="md:w-36 w-full px-1">
+                        <mat-label>Variant</mat-label>
+                        <mat-select formControlName="itemVariantId">
+                            <mat-option [value]="null">-</mat-option>
+                            <mat-option *ngFor="let v of variantsOf(i)" [value]="v.itemVariantId">{{v.sku}}</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" floatLabel="always" class="md:w-48 w-full px-1">
+                        <mat-label>From</mat-label>
+                        <mat-select formControlName="fromWarehouseId">
+                            <mat-option *ngFor="let w of warehouses" [value]="w.warehouseId">{{w.warehouseName}}</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-icon class="hidden md:block mt-4 text-secondary" [svgIcon]="'heroicons_outline:arrow-right'"></mat-icon>
+                    <mat-form-field appearance="outline" floatLabel="always" class="md:w-48 w-full px-1">
+                        <mat-label>To</mat-label>
+                        <mat-select formControlName="toWarehouseId">
+                            <mat-option *ngFor="let w of warehouses" [value]="w.warehouseId"
+                                [disabled]="w.warehouseId === row.get('fromWarehouseId').value">{{w.warehouseName}}</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" floatLabel="always" class="md:w-32 w-full px-1">
+                        <mat-label>Quantity</mat-label>
+                        <input matInput type="number" min="0" formControlName="quantity">
+                        <mat-error>Can't be negative</mat-error>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" floatLabel="always" class="md:w-44 w-full px-1">
+                        <mat-label>Unit</mat-label>
+                        <mat-select formControlName="unitId">
+                            <mat-option *ngFor="let u of unitsOf(i)" [value]="u.unitId">{{u.unitName}}</mat-option>
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" floatLabel="always" class="md:flex-1 w-full px-1">
+                        <mat-label>Note</mat-label>
+                        <input matInput formControlName="description" maxlength="200">
+                    </mat-form-field>
+                    <button *ngIf="isDraft" mat-icon-button type="button" class="mt-3" matTooltip="Remove row" (click)="removeLine(i)">
+                        <mat-icon [svgIcon]="'heroicons_outline:trash'"></mat-icon>
+                    </button>
+                    <div *ngIf="isProduct(i)" class="w-full pl-8 pr-1">
+                        <line-serials [control]="$any(row.get('serialNumbers'))" mode="pick"
+                            [itemTypeId]="itemOf(i).itemTypeId" [itemId]="itemOf(i).itemId" [itemVariantId]="row.get('itemVariantId').value"
+                            [warehouseId]="row.get('fromWarehouseId').value" [quantity]="row.get('quantity').value"></line-serials>
+                    </div>
+                </div>
+            </div>
+            <div *ngIf="isDraft" class="px-3 py-2">
+                <button mat-stroked-button type="button" (click)="addLine()">
+                    <mat-icon [svgIcon]="'heroicons_outline:plus'"></mat-icon>
+                    <span class="ml-2">Add row</span>
+                </button>
+            </div>
+
+            <!-- Actions -->
+            <div class="w-full mt-6 flex items-center justify-center gap-3">
+                <button *ngIf="isDraft" mat-stroked-button type="button" [disabled]="actionDisable" (click)="save()">Save Draft</button>
+                <button *ngIf="isDraft" mat-flat-button color="primary" type="button" [disabled]="actionDisable" (click)="post()">Post</button>
+                <button *ngIf="id > 0 && !isCancelled" mat-stroked-button color="warn" type="button" [disabled]="actionDisable"
+                    (click)="cancelTransfer()">{{isPosted ? 'Cancel (move stock back)' : 'Cancel Draft'}}</button>
+            </div>
+            <div class="flex items-center flex-wrap content-center w-full py-2">
+                <div class="w-auto h-auto min-h-15 m-auto">
+                    <fuse-alert *ngIf="_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'successMessage'" [type]="'success'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                    <fuse-alert *ngIf="!_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'errorMessage'" [type]="'error'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

@@ -179,15 +179,11 @@
     <div class="info-menu">
         <h4>{{selectedInfoRow.organizationName}}</h4>
         <div>
-            <span>Creator User Name</span>
-            <p>{{selectedInfoRow.registerUserName}}</p>
-        </div>
-        <div>
-            <span>Creator IP</span>
-            <p>{{selectedInfoRow.clientIP}}</p>
+            <span>Last Changed By</span>
+            <p>{{selectedInfoRow.userFullName}}</p>
         </div>
         <div><span>Update Date & time</span>
-            <p>{{selectedInfoRow.localChangeDate + ' ' + selectedInfoRow.localChangeTime}}</p>
+            <p>{{selectedInfoRow.changeDate | date:'yyyy/MM/dd HH:mm'}}</p>
         </div>
     </div>
 

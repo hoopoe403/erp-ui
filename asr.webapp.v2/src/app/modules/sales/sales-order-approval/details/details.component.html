@@ -1,0 +1,110 @@
+<div class="absolute inset-0 flex flex-col min-w-0 overflow-hidden">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between p-3 sm:px-10 bg-card dark:bg-transparent">
+        <div class="flex flex-wrap items-center font-medium">
+            <a [routerLink]="['/sales/sales-order-approval']" class="whitespace-nowrap text-primary-500 cursor-pointer">Sales Order Approval</a>
+            <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'"></mat-icon>
+            <span>{{order.salesOrderNumber}}</span>
+            <p *ngIf="order.statusDescription" class="ml-3 p-1 rounded text-white text-sm" [ngClass]="order.statusColor || 'bg-gray-500'">
+                {{order.statusDescription}}</p>
+        </div>
+    </div>
+
+    <div class="flex-auto px-6 py-3" fuseScrollbar>
+        <div class="flex flex-col rounded-md px-8 py-4 bg-card shadow">
+            <div class="h-2">
+                <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
+            </div>
+
+            <!-- The order, read only -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-x-6 gap-y-3 px-3 py-2">
+                <div><div class="text-secondary text-sm">Customer</div><div class="font-medium">{{order.customerCode}} - {{order.customerDisplayName}}</div></div>
+                <div><div class="text-secondary text-sm">Sales Agent</div><div>{{order.salesAgentName || '-'}}</div></div>
+                <div><div class="text-secondary text-sm">Customer Reference</div><div>{{order.customerReference || '-'}}</div></div>
+                <div><div class="text-secondary text-sm">Order Date / Requested Delivery</div>
+                    <div>{{order.orderDate | date:'yyyy/MM/dd'}} / {{order.requestedDeliveryDate ? (order.requestedDeliveryDate | date:'yyyy/MM/dd') : '-'}}</div></div>
+                <div><div class="text-secondary text-sm">Organization / Branch</div><div>{{order.organizationName || '-'}} / {{order.branchName || '-'}}</div></div>
+                <div><div class="text-secondary text-sm">Ship From</div><div>{{order.warehouseName || '-'}}</div></div>
+                <div><div class="text-secondary text-sm">Currency / VAT Group</div><div>{{order.currencyName || '-'}} / {{order.vatGroupName || '-'}}</div></div>
+                <div><div class="text-secondary text-sm">Due / Discount</div>
+                    <div>{{order.dueDate != null ? order.dueDate + ' days' : '-'}} / {{order.discountPercent != null ? (order.discountPercent | number:'1.0-2') + '%' : '-'}}</div></div>
+                <div class="md:col-span-2"><div class="text-secondary text-sm">Ship-to Address</div><div>{{order.shipToAddress || '-'}}</div></div>
+                <div class="md:col-span-2"><div class="text-secondary text-sm">Description</div><div>{{order.description || '-'}}</div></div>
+            </div>
+
+            <div class="overflow-x-auto mt-4">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-secondary border-b text-left">
+                            <th class="py-2 px-2">#</th><th class="px-2">Item</th><th class="px-2 text-right">Quantity</th><th class="px-2">Unit</th>
+                            <th class="px-2 text-right">Unit Price</th><th class="px-2 text-right">Discount</th><th class="px-2 text-right">VAT</th>
+                            <th class="px-2 text-right">Amount</th><th class="px-2">Ship From</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let l of order.lines" class="border-b">
+                            <td class="py-2 px-2">{{l.lineNumber}}</td>
+                            <td class="px-2">{{l.itemCode}} - {{l.itemName}}<span *ngIf="l.variantSku" class="text-secondary"> ({{l.variantSku}})</span></td>
+                            <td class="px-2 text-right">{{l.quantity | number:'1.0-6'}}</td>
+                            <td class="px-2">{{l.unitName}}</td>
+                            <td class="px-2 text-right">{{l.unitPrice | number:'1.2-4'}}</td>
+                            <td class="px-2 text-right">{{l.discountPercent != null ? (l.discountPercent | number:'1.0-2') + '%' : '-'}}</td>
+                            <td class="px-2 text-right">{{l.vatPercent != null ? (l.vatPercent | number:'1.0-2') + '%' : '-'}}</td>
+                            <td class="px-2 text-right">{{l.lineAmount | number:'1.2-2'}}</td>
+                            <td class="px-2">{{l.warehouseName || "Order's"}}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex flex-col items-end px-3 pt-3">
+                <div class="grid grid-cols-2 gap-x-8 gap-y-1 text-right">
+                    <span class="text-secondary">Sub total</span><span>{{order.subTotal | number:'1.2-2'}}</span>
+                    <span class="text-secondary">Discount</span><span>- {{order.discountAmount | number:'1.2-2'}}</span>
+                    <span class="text-secondary">VAT</span><span>{{order.vatAmount | number:'1.2-2'}}</span>
+                    <span class="font-semibold">Total {{order.currencyName}}</span><span class="font-semibold">{{order.totalAmount | number:'1.2-2'}}</span>
+                </div>
+            </div>
+
+            <!-- Warnings -->
+            <div *ngIf="order.approvalNotes?.length" class="mx-3 mt-4 p-3 rounded border border-amber-400 bg-amber-50 dark:bg-transparent">
+                <div class="font-semibold mb-1">Look at this before approving:</div>
+                <div *ngFor="let note of order.approvalNotes" class="flex items-start">
+                    <mat-icon class="icon-size-4 mr-1 mt-0.5 text-amber-600" [svgIcon]="'heroicons_solid:exclamation'"></mat-icon>
+                    <span>{{note}}</span>
+                </div>
+            </div>
+
+            <!-- Decision -->
+            <div *ngIf="decisions.length" class="px-3 pt-4 mt-4 border-t">
+                <div class="font-semibold text-lg mb-2">Decision</div>
+                <mat-form-field appearance="outline" floatLabel="always" class="w-full">
+                    <mat-label>Reason</mat-label>
+                    <textarea matInput [formControl]="reason" rows="2" maxlength="500"
+                        placeholder="Required to reject or hold; shown to the sales agent in the history"></textarea>
+                </mat-form-field>
+                <div class="flex flex-wrap gap-3">
+                    <button *ngFor="let d of decisions" type="button" [disabled]="actionDisable" (click)="decide(d)"
+                        [color]="d.color" mat-stroked-button>{{d.label}}</button>
+                </div>
+            </div>
+            <div class="flex items-center flex-wrap content-center w-full py-2">
+                <div class="w-auto h-auto min-h-15 m-auto">
+                    <fuse-alert *ngIf="_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'successMessage'" [type]="'success'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                    <fuse-alert *ngIf="!_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'errorMessage'" [type]="'error'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                </div>
+            </div>
+
+            <!-- History -->
+            <div *ngIf="history.length" class="px-3 pt-4 border-t">
+                <div class="font-semibold text-lg mb-2">History</div>
+                <div *ngFor="let h of history" class="flex flex-row flex-wrap gap-x-3 py-1 border-b last:border-b-0 text-sm">
+                    <span class="text-secondary w-36">{{h.changeDate | date:'yyyy/MM/dd HH:mm'}}</span>
+                    <span class="w-32 truncate">{{h.userName || '-'}}</span>
+                    <span class="w-72">{{h.fromStatusDescription ? h.fromStatusDescription + ' → ' : ''}}<b>{{h.toStatusDescription}}</b></span>
+                    <span class="flex-1 italic">{{h.reason}}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

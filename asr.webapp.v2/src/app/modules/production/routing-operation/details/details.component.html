@@ -1,0 +1,395 @@
+<ng-container *transloco="let t">
+<div class="absolute inset-0 flex flex-col min-w-0 overflow-hidden">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row flex-0 sm:items-center sm:justify-between py-4 px-6 md:px-8 bg-card dark:bg-transparent">
+        <div class="flex flex-col min-w-0">
+            <div class="flex flex-wrap items-center font-medium">
+                <a [routerLink]="['/production/routing-operation']" class="cursor-pointer whitespace-nowrap text-primary-500">
+                    {{ t('production.routingOperations') }}
+                </a>
+            </div>
+            <div class="text-4xl font-extrabold tracking-tight">{{ t('production.routing') }}</div>
+        </div>
+    </div>
+
+    <div class="h-1">
+        <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
+    </div>
+
+    <div class="flex flex-col flex-auto min-h-0 px-6 pb-4 gap-3">
+        <fuse-alert *ngIf="errorMessage" [appearance]="'soft'" [type]="'error'">{{ errorMessage }}</fuse-alert>
+
+        <div class="flex flex-col flex-auto min-w-0 min-h-120 bg-card shadow rounded-2xl overflow-hidden">
+            <!-- Toolbar: one button per kind opens its panel -->
+            <div class="flex flex-wrap items-center gap-2 px-4 py-2 border-b">
+                <button *ngFor="let nodeType of nodeTypes" mat-stroked-button
+                    [ngClass]="openType === nodeType.type ? nodeType.classes : ''"
+                    (click)="togglePanel(nodeType.type)">
+                    <mat-icon class="icon-size-5 mr-1 text-current">{{ nodeType.icon }}</mat-icon>
+                    <span>{{ t(nodeType.labelKey) }}</span>
+                    <span class="ml-2 text-secondary text-sm">({{ palette[nodeType.type].length }})</span>
+                </button>
+                <div class="flex-auto"></div>
+                <span class="text-secondary">{{ cards.length }} {{ t('production.items') }}</span>
+                <button mat-button color="warn" (click)="clearCanvas()" [disabled]="roots.length === 0">
+                    {{ t('production.clearCanvas') }}
+                </button>
+            </div>
+
+            <div class="flex flex-auto min-h-0">
+                <!-- Palette panel -->
+                <div class="flex-shrink-0 bg-card overflow-hidden" [class.invisible]="panelCollapsed"
+                    [@slidePanel]="openType ? 'open' : 'closed'"
+                    (@slidePanel.start)="onPanelAnimationStart($event)"
+                    (@slidePanel.done)="onPanelAnimationDone()">
+                <div *ngIf="shownNodeType as nodeType" class="flex flex-col w-72 h-full border-r">
+                    <div class="flex items-center gap-2 px-4 pt-3">
+                        <mat-icon class="icon-size-5">{{ nodeType.icon }}</mat-icon>
+                        <div class="flex-auto text-lg font-semibold truncate">{{ t(nodeType.labelKey) }}</div>
+                        <button mat-icon-button class="w-8 h-8 min-h-8" (click)="togglePanel(nodeType.type)" [matTooltip]="t('common.close')">
+                            <mat-icon class="icon-size-5">close</mat-icon>
+                        </button>
+                    </div>
+                    <div class="px-4 text-secondary text-sm">{{ t('production.dropOnCard') }}</div>
+                    <div class="px-4 py-2">
+                        <mat-form-field class="w-full fuse-mat-dense fuse-mat-no-subscript">
+                            <mat-icon matPrefix [svgIcon]="'heroicons_outline:search'"></mat-icon>
+                            <input matInput [formControl]="paletteSearch" [autocomplete]="'off'" [placeholder]="t('common.search')">
+                        </mat-form-field>
+                        <div *ngIf="nodeType.type !== 'OPERATION'" class="pt-1 text-secondary text-xs">
+                            {{ t(nodeType.type === 'ITEM' ? 'production.itemSearchHint' : 'production.productSearchHint', { min: serverSearchMinLength }) }}
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2 px-3 pb-3 flex-auto overflow-y-auto">
+                        <div *ngFor="let item of filteredPalette[nodeType.type]; trackBy: trackByItem"
+                            draggable="true"
+                            (dragstart)="onPaletteDragStart($event, item)"
+                            (dragend)="onPaletteDragEnd()"
+                            (dblclick)="addFromPalette(item)"
+                            [attr.title]="t('production.paletteItemHint')"
+                            class="flex items-center gap-2 px-3 py-2 border rounded-lg cursor-grab select-none hover:shadow"
+                            [ngClass]="nodeType.classes">
+                            <mat-icon class="icon-size-5 text-current">{{ nodeType.icon }}</mat-icon>
+                            <div class="flex flex-col min-w-0 flex-auto">
+                                <span class="truncate font-mono text-xs">{{ item.itemCode }}</span>
+                                <span class="truncate text-sm font-medium">{{ item.itemName }}</span>
+                            </div>
+                            <button mat-icon-button class="w-8 h-8 min-h-8" (click)="addFromPalette(item)" [attr.title]="t('production.addToCanvas')">
+                                <mat-icon class="icon-size-4 text-current">{{ isOnCanvas(item) ? 'check' : 'add' }}</mat-icon>
+                            </button>
+                        </div>
+                        <div *ngIf="filteredPalette[nodeType.type].length === 0" class="py-6 text-center text-secondary">{{ t('common.noData') }}</div>
+                    </div>
+                </div>
+                </div>
+
+                <!-- Explorer -->
+                <div class="flex-auto min-w-0 overflow-auto">
+                    <div class="explorer-canvas relative" [class.drag-over]="isDragOver"
+                        [style.width.px]="canvasWidth" [style.height.px]="canvasHeight"
+                        (dragover)="onCanvasDragOver($event)" (dragleave)="onCanvasDragLeave()" (drop)="onCanvasDrop($event)"
+                        (click)="onCanvasClick()">
+
+                        <div *ngIf="roots.length === 0"
+                            class="absolute top-24 left-0 w-full max-w-screen-md px-8 text-center text-2xl font-semibold text-secondary pointer-events-none">
+                            {{ t('production.explorerHint') }}
+                        </div>
+
+                        <!-- Arrows from each card to the cards of its routing -->
+                        <svg class="absolute inset-0 pointer-events-none" [attr.width]="canvasWidth" [attr.height]="canvasHeight">
+                            <g *ngFor="let a of arrows">
+                                <path class="explorer-link" [class.bar]="a.bar" [class.draft]="a.draft" [attr.d]="a.line"></path>
+                                <path class="explorer-link-head" [class.draft]="a.draft" [attr.d]="a.head"></path>
+                            </g>
+                        </svg>
+
+                        <!-- Routing bar on top of each unfolded routing: code, name, status, what it makes, save -->
+                        <!-- Each unfolded routing: one big card - header (code, status, what it makes, save) and a row per step
+                             and part. Never saved (a draft): dashed amber with stripes; saved with changes: solid amber; saved: grey.
+                             Drop items or operations on it to add them. -->
+                        <div *ngFor="let box of routingBoxes; trackBy: trackByBox"
+                            class="explorer-card absolute flex flex-col rounded-2xl border-2 overflow-visible"
+                            [ngClass]="(isDraft(box.owner) ? 'border-dashed border-amber-500 bg-amber-50 dark:bg-transparent explorer-bar-draft'
+                                : box.owner.draft.dirty ? 'border-amber-400 bg-card' : 'border-gray-300 dark:border-gray-700 bg-card')
+                                + (box.owner === dropTarget ? ' drop-target' : '')"
+                            [style.left.px]="box.x" [style.top.px]="box.y" [style.width.px]="routingWidth" [style.height.px]="box.height"
+                            (click)="$event.stopPropagation()"
+                            (dragover)="onCardDragOver($event, box.owner)" (dragleave)="onCardDragLeave(box.owner)" (drop)="onCardDrop($event, box.owner)">
+
+                            <!-- Header -->
+                            <div class="flex items-center gap-2 px-3 border-b cursor-pointer rounded-t-2xl"
+                                [ngClass]="box.owner === selectedBar ? 'bg-primary-50 dark:bg-gray-800' : ''"
+                                [style.height.px]="routingHeader" (click)="selectBar(box.owner, $event)">
+                                <mat-icon class="icon-size-5 text-secondary flex-shrink-0">account_tree</mat-icon>
+                                <div class="flex flex-col min-w-0 flex-auto">
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <span *ngIf="isDraft(box.owner)" class="flex-shrink-0 px-1.5 rounded-full text-xs font-bold leading-5 bg-amber-500 text-white"
+                                            [matTooltip]="t('production.draftHint')">{{ t('production.draft') }}</span>
+                                        <span class="px-1.5 rounded font-mono text-xs leading-5 bg-gray-100 dark:bg-gray-800 truncate">{{ box.owner.draft.routingCode }}</span>
+                                        <span class="flex-shrink-0 px-1.5 rounded-full text-xs leading-5 text-white"
+                                            [ngClass]="box.owner.draft.status === statusActive ? 'bg-green-600' : 'bg-gray-500'">
+                                            {{ box.owner.draft.status === statusActive ? 'Active' : 'Inactive' }}</span>
+                                        <mat-icon *ngIf="box.owner.draft.isDefault && !isDraft(box.owner)" class="icon-size-4 text-amber-500 flex-shrink-0" matTooltip="Default">star</mat-icon>
+                                    </div>
+                                    <span class="text-sm font-semibold truncate" [matTooltip]="box.owner.itemName">{{ box.owner.itemName }}</span>
+                                    <span class="text-xs text-secondary truncate">
+                                        {{ t('production.makes') }} {{ box.owner.draft.outputQuantity }} {{ box.owner.draft.outputUnitName }}
+                                        · {{ box.owner.draft.steps.length }} {{ t('production.steps') }} · {{ box.owner.draft.parts.length }} {{ t('production.parts') }}
+                                    </span>
+                                </div>
+                                <button *ngIf="box.owner.draft.dirty" mat-icon-button class="w-8 h-8 min-h-8" (click)="discard(box.owner, $event)" [matTooltip]="t('production.discard')">
+                                    <mat-icon class="icon-size-5">undo</mat-icon>
+                                </button>
+                                <button mat-flat-button color="primary" class="h-8 min-h-8 px-3" [disabled]="!box.owner.draft.dirty || box.owner.draft.saving"
+                                    (click)="save(box.owner, $event)" [matTooltip]="box.owner.draft.dirty ? t('production.unsaved') : null">
+                                    <mat-icon *ngIf="box.owner.draft.saving" class="icon-size-4 mr-1 animate-spin">autorenew</mat-icon>{{ t('common.save') }}
+                                </button>
+                            </div>
+                            <div *ngIf="box.owner.draft.error" class="absolute left-3 right-3 -bottom-6 text-xs text-warn truncate" [matTooltip]="box.owner.draft.error">
+                                {{ box.owner.draft.error }}</div>
+                            <div *ngIf="box.owner.children.length === 0" class="flex flex-auto items-center justify-center px-6 text-sm text-secondary text-center">
+                                {{ t('production.dropOnCard') }}</div>
+
+                            <!-- Rows: the steps, then the parts -->
+                            <div *ngFor="let row of box.owner.children; trackBy: trackByKey"
+                                class="absolute left-0 right-0 flex items-center gap-2 pr-3 border-b border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-50 dark:hover:bg-hover"
+                                [class.pl-7]="row.part && box.owner.draft.steps.length"
+                                [ngClass]="(row === selected ? 'bg-primary-50 dark:bg-gray-800 ' : '') + (row === dropTarget ? 'ring-2 ring-primary ' : '')"
+                                [style.top.px]="row.y - box.y" [style.height.px]="routingRow"
+                                (click)="select(row, $event)"
+                                (dragover)="onCardDragOver($event, row)" (dragleave)="onCardDragLeave(row)" (drop)="onCardDrop($event, row)">
+                                <!-- A material sits under the step that works on it, joined to it by a green line -->
+                                <div *ngIf="row.part && box.owner.draft.steps.length" class="absolute top-0 bottom-0 w-0.5 bg-green-400" style="left: 14px"></div>
+                                <div *ngIf="row.part && box.owner.draft.steps.length" class="absolute h-0.5 w-3 bg-green-400" style="left: 14px; top: 50%"></div>
+                                <!-- left panel: step number, or how much of the part goes in -->
+                                <div *ngIf="row.step" class="flex flex-col flex-shrink-0 items-center justify-center h-full border-r-2 bg-green-50 border-green-300 text-green-800"
+                                    [style.width.px]="amountWidth">
+                                    <span class="text-xs opacity-70 leading-none">{{ t('production.step') }}</span>
+                                    <span class="text-base font-extrabold leading-tight">{{ stepNumber(row) }}</span>
+                                </div>
+                                <div *ngIf="row.part" class="flex flex-col flex-shrink-0 items-center justify-center h-full border-r-2"
+                                    [ngClass]="row.part.quantity == null && !row.part.bySize || !row.part.unitId ? 'bg-red-50 border-red-300 text-red-700' : unitColor(row.part.unitName)"
+                                    [style.width.px]="amountWidth">
+                                    <span class="max-w-full truncate text-sm font-extrabold leading-tight px-1">× {{ row.part.quantity ?? '?' }}</span>
+                                    <span *ngIf="row.part.unitName" class="max-w-full truncate px-1 text-xs font-bold leading-4">{{ row.part.unitName }}</span>
+                                </div>
+                                <div class="flex flex-shrink-0 items-center justify-center w-7 h-7 rounded-full" [ngClass]="nodeType(row.itemType)?.badge">
+                                    <mat-icon class="icon-size-4 text-current">{{ nodeType(row.itemType)?.icon }}</mat-icon>
+                                </div>
+                                <div class="flex flex-col min-w-0 flex-auto">
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <span class="flex-shrink-0 px-1.5 rounded font-mono text-xs leading-5 truncate max-w-28" [ngClass]="nodeType(row.itemType)?.chip">{{ row.itemCode }}</span>
+                                        <span class="text-sm font-semibold truncate" [matTooltip]="row.itemName">{{ row.itemName }}</span>
+                                    </div>
+                                    <span class="text-xs text-secondary truncate">
+                                        <ng-container *ngIf="row.step && stepNumber(row) > 10">← {{ t('production.workFromStep') }} {{ stepNumber(row) - 10 }}&nbsp;·&nbsp;</ng-container>
+                                        <ng-container *ngIf="row.step">{{ partsInStep(row.step, box.owner.draft) }} {{ t('production.materials') }}</ng-container>
+                                        <ng-container *ngIf="row.step && (row.step.setupTimeMinutes || row.step.runTimeMinutes)">
+                                            &nbsp;·&nbsp;{{ row.step.setupTimeMinutes || 0 }} + {{ row.step.runTimeMinutes || 0 }} min</ng-container>
+                                        <ng-container *ngIf="row.part && sizeText(row.part) as size">⬚ {{ size }}</ng-container>
+                                    </span>
+                                </div>
+                                <button class="flex flex-shrink-0 items-center justify-center w-6 h-6 rounded-full text-secondary hover:text-warn"
+                                    (click)="removeChild(row, $event)" [matTooltip]="t('production.removeFromRouting')">
+                                    <mat-icon class="icon-size-4 text-current">close</mat-icon>
+                                </button>
+                                <!-- A part's own routing: opens as another big card to the right -->
+                                <button *ngIf="row.part"
+                                    class="absolute flex items-center justify-center w-7 h-7 rounded-full border-2 shadow-sm text-xs font-bold transition-colors"
+                                    style="right: -14px; top: 50%; margin-top: -14px; z-index: 5"
+                                    [ngClass]="row.expanded && isDraft(row) ? 'bg-amber-500 border-amber-500 text-white'
+                                        : row.expanded ? 'bg-primary border-primary text-white'
+                                        : row.hasRouting || row.draft ? 'bg-card border-primary text-primary'
+                                        : 'bg-card border-gray-300 text-secondary hover:border-primary hover:text-primary'"
+                                    (click)="toggle(row, $event)" [matTooltip]="toggleTooltip(row)">
+                                    <mat-icon *ngIf="row.loading" class="icon-size-4 text-current animate-spin">autorenew</mat-icon>
+                                    <ng-container *ngIf="!row.loading">
+                                        <mat-icon *ngIf="row.expanded" class="icon-size-4 text-current">remove</mat-icon>
+                                        <mat-icon *ngIf="!row.expanded" class="icon-size-4 text-current">{{ row.hasRouting === false && !row.draft ? 'add' : 'chevron_right' }}</mat-icon>
+                                    </ng-container>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- The dropped items and products -->
+                        <div *ngFor="let card of cards; trackBy: trackByKey"
+                            class="explorer-card absolute flex bg-card border border-gray-200 dark:border-gray-700 rounded-xl select-none cursor-pointer"
+                            [class.drop-target]="card === dropTarget" [class.selected]="card === selected"
+                            [style.left.px]="card.x" [style.top.px]="card.y" [style.width.px]="cardWidth" [style.height.px]="cardHeight"
+                            (click)="select(card, $event)"
+                            (dragover)="onCardDragOver($event, card)" (dragleave)="onCardDragLeave(card)" (drop)="onCardDrop($event, card)">
+                            <div class="w-1.5 flex-shrink-0 rounded-l-xl" [ngClass]="nodeType(card.itemType)?.accent"></div>
+                            <div class="flex items-center gap-3 flex-auto min-w-0 pl-3 pr-6">
+                                <div class="flex flex-shrink-0 items-center justify-center w-9 h-9 rounded-full" [ngClass]="nodeType(card.itemType)?.badge">
+                                    <mat-icon class="icon-size-5 text-current">{{ nodeType(card.itemType)?.icon }}</mat-icon>
+                                </div>
+                                <div class="flex flex-col min-w-0 flex-auto gap-0.5">
+                                    <span class="self-start max-w-full px-1.5 rounded font-mono text-xs leading-5 truncate" [ngClass]="nodeType(card.itemType)?.chip">{{ card.itemCode }}</span>
+                                    <span class="text-sm font-semibold leading-tight truncate" [matTooltip]="card.itemName">{{ card.itemName }}</span>
+                                </div>
+                            </div>
+                            <button class="absolute -top-3 right-3 z-10 flex items-center justify-center w-6 h-6 rounded-full bg-card border border-gray-200 dark:border-gray-700 shadow-sm text-secondary hover:text-warn"
+                                (click)="removeRoot(card, $event)" [matTooltip]="t('common.delete')">
+                                <mat-icon class="icon-size-4 text-current">close</mat-icon>
+                            </button>
+                            <button class="explorer-toggle flex items-center justify-center rounded-full border-2 shadow-sm text-xs font-bold transition-colors"
+                                [ngClass]="card.expanded && isDraft(card) ? 'bg-amber-500 border-amber-500 text-white'
+                                    : card.expanded ? 'bg-primary border-primary text-white'
+                                    : card.hasRouting || card.draft ? 'bg-card border-primary text-primary'
+                                    : 'bg-card border-gray-300 text-secondary hover:border-primary hover:text-primary'"
+                                (click)="toggle(card, $event)" [matTooltip]="toggleTooltip(card)">
+                                <mat-icon *ngIf="card.loading" class="icon-size-4 text-current animate-spin">autorenew</mat-icon>
+                                <ng-container *ngIf="!card.loading">
+                                    <mat-icon *ngIf="card.expanded" class="icon-size-4 text-current">remove</mat-icon>
+                                    <ng-container *ngIf="!card.expanded">
+                                        <span *ngIf="countOf(card) as count; else noCount">{{ count }}</span>
+                                        <ng-template #noCount>
+                                            <mat-icon class="icon-size-4 text-current">{{ card.hasRouting === false ? 'add' : 'chevron_right' }}</mat-icon>
+                                        </ng-template>
+                                    </ng-container>
+                                </ng-container>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Properties: the selected part / step, or the selected routing's settings -->
+                <div *ngIf="selected?.parent || selectedBar" class="flex flex-col flex-shrink-0 w-80 border-l bg-card overflow-y-auto" (click)="$event.stopPropagation()">
+                    <div class="flex items-center gap-2 px-4 pt-3">
+                        <mat-icon class="icon-size-5">tune</mat-icon>
+                        <div class="flex-auto text-lg font-semibold truncate">{{ selectedBar ? t('production.routingSettings') : t('production.properties') }}</div>
+                        <button mat-icon-button class="w-8 h-8 min-h-8" (click)="closeProperties()" [matTooltip]="t('common.close')">
+                            <mat-icon class="icon-size-5">close</mat-icon>
+                        </button>
+                    </div>
+
+                    <!-- A part -->
+                    <div *ngIf="selected?.part as part" class="flex flex-col px-4 py-2 gap-1">
+                        <div class="text-sm font-medium">{{ part.itemCode }} - {{ part.itemName }}</div>
+                        <div class="text-secondary text-xs mb-2">{{ t('production.linkInputHint') }} ({{ selected.parent.itemName }})</div>
+                        <mat-checkbox class="mb-2" color="primary" [(ngModel)]="part.bySize" (change)="sizeToggled(selected)">
+                            {{ t('production.bySize') }}</mat-checkbox>
+                        <ng-container *ngIf="part.bySize">
+                            <div class="flex gap-2">
+                                <mat-form-field appearance="outline" class="w-20 fuse-mat-dense">
+                                    <mat-label>{{ t('production.pieces') }}</mat-label>
+                                    <input matInput type="number" min="1" step="1" [(ngModel)]="part.pieces" (ngModelChange)="markDirty(selected.parent)">
+                                </mat-form-field>
+                                <mat-form-field appearance="outline" class="flex-1 fuse-mat-dense">
+                                    <mat-label>{{ t('production.sizeUnit') }}</mat-label>
+                                    <mat-select [(ngModel)]="part.dimensionUnitId" (selectionChange)="dimensionUnitChanged(selected)">
+                                        <mat-option *ngFor="let u of lengthUnits" [value]="u.unitId">{{ u.unitName }}</mat-option>
+                                    </mat-select>
+                                </mat-form-field>
+                            </div>
+                            <div class="flex gap-2">
+                                <mat-form-field appearance="outline" class="flex-1 fuse-mat-dense">
+                                    <mat-label>{{ t('production.length') }}</mat-label>
+                                    <input matInput type="number" min="0" step="any" [(ngModel)]="part.length" (ngModelChange)="markDirty(selected.parent)">
+                                </mat-form-field>
+                                <mat-form-field appearance="outline" class="flex-1 fuse-mat-dense">
+                                    <mat-label>{{ t('production.width') }}</mat-label>
+                                    <input matInput type="number" min="0" step="any" [(ngModel)]="part.width" (ngModelChange)="markDirty(selected.parent)">
+                                </mat-form-field>
+                                <mat-form-field appearance="outline" class="flex-1 fuse-mat-dense">
+                                    <mat-label>{{ t('production.height') }}</mat-label>
+                                    <input matInput type="number" min="0" step="any" [(ngModel)]="part.height" (ngModelChange)="markDirty(selected.parent)"
+                                        [placeholder]="t('production.optional')">
+                                </mat-form-field>
+                            </div>
+                        </ng-container>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('production.quantity') }}</mat-label>
+                            <input matInput type="number" min="0" step="any" [(ngModel)]="part.quantity" (ngModelChange)="markDirty(selected.parent)"
+                                [readonly]="part.bySize">
+                            <mat-hint *ngIf="part.bySize">{{ t('production.calculatedFromSize') }}</mat-hint>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('production.unit') }}</mat-label>
+                            <mat-select [(ngModel)]="part.unitId" (selectionChange)="partChanged(selected)">
+                                <mat-option *ngFor="let u of unitsOfCard(selected)" [value]="u.unitId">{{ u.unitName }}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('production.scrapPercent') }}</mat-label>
+                            <input matInput type="number" min="0" max="100" step="any" [(ngModel)]="part.scrapPercent" (ngModelChange)="markDirty(selected.parent)">
+                        </mat-form-field>
+                        <mat-form-field *ngIf="selected.parent.draft.steps.length > 1" appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('production.intoOperation') }}</mat-label>
+                            <mat-select [(ngModel)]="part.operationKey" (selectionChange)="partStepChanged(selected)">
+                                <mat-option *ngFor="let s of selected.parent.draft.steps; let i = index" [value]="s.nodeKey">{{ (i + 1) * 10 }} · {{ s.operationName }}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <button mat-stroked-button color="warn" (click)="removeChild(selected)">
+                            <mat-icon class="icon-size-4 mr-1">delete</mat-icon>{{ t('production.removeFromRouting') }}</button>
+                    </div>
+
+                    <!-- A step -->
+                    <div *ngIf="selected?.step as step" class="flex flex-col px-4 py-2 gap-1">
+                        <div class="text-sm font-medium">{{ t('production.step') }} {{ stepNumber(selected) }} · {{ step.operationName }}</div>
+                        <div class="flex gap-2 my-2">
+                            <button mat-stroked-button class="flex-1" (click)="moveStep(selected, -1)" [disabled]="stepNumber(selected) === 10">
+                                <mat-icon class="icon-size-4 mr-1">arrow_upward</mat-icon>{{ t('production.moveUp') }}</button>
+                            <button mat-stroked-button class="flex-1" (click)="moveStep(selected, 1)"
+                                [disabled]="stepNumber(selected) === selected.parent.draft.steps.length * 10">
+                                <mat-icon class="icon-size-4 mr-1">arrow_downward</mat-icon>{{ t('production.moveDown') }}</button>
+                        </div>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('production.setupTime') }}</mat-label>
+                            <input matInput type="number" min="0" step="any" [(ngModel)]="step.setupTimeMinutes" (ngModelChange)="markDirty(selected.parent)">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('production.runTime') }}</mat-label>
+                            <input matInput type="number" min="0" step="any" [(ngModel)]="step.runTimeMinutes" (ngModelChange)="markDirty(selected.parent)">
+                        </mat-form-field>
+                        <button mat-stroked-button color="warn" (click)="removeChild(selected)">
+                            <mat-icon class="icon-size-4 mr-1">delete</mat-icon>{{ t('production.removeFromRouting') }}</button>
+                    </div>
+
+                    <!-- A routing -->
+                    <div *ngIf="selectedBar?.draft as draft" class="flex flex-col px-4 py-2 gap-1">
+                        <div class="text-sm font-medium mb-2">{{ selectedBar.itemCode }} - {{ selectedBar.itemName }}</div>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('common.code') }}</mat-label>
+                            <input matInput maxlength="50" class="font-mono" [(ngModel)]="draft.routingCode" (ngModelChange)="markDirty(selectedBar)">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('common.name') }}</mat-label>
+                            <input matInput maxlength="100" [(ngModel)]="draft.routingName" (ngModelChange)="markDirty(selectedBar)">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('common.status') }}</mat-label>
+                            <mat-select [(ngModel)]="draft.status" (selectionChange)="markDirty(selectedBar)">
+                                <mat-option *ngFor="let status of statuses" [value]="status.statusId">{{ status.statusDescription }}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <div class="flex gap-2">
+                            <mat-form-field appearance="outline" class="flex-1 fuse-mat-dense">
+                                <mat-label>{{ t('production.makes') }}</mat-label>
+                                <input matInput type="number" min="0" step="any" [(ngModel)]="draft.outputQuantity" (ngModelChange)="markDirty(selectedBar)">
+                            </mat-form-field>
+                            <mat-form-field appearance="outline" class="flex-1 fuse-mat-dense">
+                                <mat-label>{{ t('production.unit') }}</mat-label>
+                                <mat-select [(ngModel)]="draft.outputUnitId" (selectionChange)="outputUnitChanged(selectedBar)">
+                                    <mat-option *ngFor="let u of unitsOfCard(selectedBar)" [value]="u.unitId">{{ u.unitName }}</mat-option>
+                                </mat-select>
+                            </mat-form-field>
+                        </div>
+                        <mat-form-field appearance="outline" class="w-full fuse-mat-dense">
+                            <mat-label>{{ t('common.description') }}</mat-label>
+                            <input matInput maxlength="500" [(ngModel)]="draft.description" (ngModelChange)="markDirty(selectedBar)">
+                        </mat-form-field>
+                        <mat-checkbox class="mb-3" color="primary" [(ngModel)]="draft.isDefault" (change)="markDirty(selectedBar)">
+                            {{ t('production.defaultRouting') }}</mat-checkbox>
+                        <div *ngIf="draft.error" class="mb-2 text-sm text-warn">{{ draft.error }}</div>
+                        <div class="flex gap-2">
+                            <button mat-stroked-button class="flex-1" [disabled]="!draft.dirty" (click)="discard(selectedBar)">{{ t('production.discard') }}</button>
+                            <button mat-flat-button color="primary" class="flex-1" [disabled]="!draft.dirty || draft.saving" (click)="save(selectedBar)">{{ t('common.save') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</ng-container>

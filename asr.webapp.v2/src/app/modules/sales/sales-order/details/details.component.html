@@ -1,0 +1,239 @@
+<div class="absolute inset-0 flex flex-col min-w-0 overflow-hidden">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between p-3 sm:px-10 bg-card dark:bg-transparent">
+        <div class="flex flex-wrap items-center font-medium">
+            <a [routerLink]="['/sales/sales-order']" class="whitespace-nowrap text-primary-500 cursor-pointer">Sales Orders</a>
+            <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'"></mat-icon>
+            <span>{{titleInfo}}</span>
+            <span *ngIf="order.salesAgentName" class="ml-3 text-secondary text-sm">Agent: {{order.salesAgentName}}</span>
+            <p *ngIf="order.statusDescription" class="ml-3 p-1 rounded text-white text-sm" [ngClass]="order.statusColor || 'bg-gray-500'">
+                {{order.statusDescription}}</p>
+        </div>
+    </div>
+
+    <div class="flex-auto px-6 py-3" fuseScrollbar>
+        <form [formGroup]="form" class="flex flex-col rounded-md px-8 py-4 bg-card shadow">
+            <div class="h-2">
+                <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
+            </div>
+
+            <!-- Customer and dates -->
+            <div class="flex flex-col md:flex-row w-full flex-wrap">
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-2/4 w-full px-3">
+                    <mat-label>Customer</mat-label>
+                    <input matInput [formControl]="customerSearch" [matAutocomplete]="customerAuto"
+                        placeholder="Type a code, name, company or phone">
+                    <mat-autocomplete #customerAuto="matAutocomplete" [displayWith]="customerLabel"
+                        (optionSelected)="customerSelected($event.option.value)">
+                        <mat-option *ngFor="let c of customerOptions" [value]="c">{{c.customerCode}} - {{c.displayName}}</mat-option>
+                    </mat-autocomplete>
+                    <mat-hint *ngIf="isDraft">Empty terms below are filled in from the customer when you save</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Customer Reference</mat-label>
+                    <input matInput formControlName="customerReference" maxlength="50" placeholder="The customer's PO number">
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-44 w-full px-3">
+                    <mat-label>Order Date</mat-label>
+                    <input matInput type="date" formControlName="orderDate">
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-44 w-full px-3">
+                    <mat-label>Requested Delivery</mat-label>
+                    <input matInput type="date" formControlName="requestedDeliveryDate">
+                </mat-form-field>
+            </div>
+
+            <!-- Terms -->
+            <div class="flex flex-col md:flex-row w-full flex-wrap mt-2">
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Organization</mat-label>
+                    <mat-select formControlName="organizationId">
+                        <mat-option [value]="null">From the customer</mat-option>
+                        <mat-option *ngFor="let o of organizations" [value]="o.id">{{o.name}}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Branch</mat-label>
+                    <mat-select formControlName="branchId">
+                        <mat-option [value]="null">-</mat-option>
+                        <mat-option *ngFor="let b of branches" [value]="b.id">{{b.name}}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Ship From Warehouse</mat-label>
+                    <mat-select formControlName="warehouseId">
+                        <mat-option [value]="null">-</mat-option>
+                        <mat-option *ngFor="let w of warehouses" [value]="w.warehouseId">{{w.warehouseName}}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Currency</mat-label>
+                    <mat-select formControlName="currencyId">
+                        <mat-option [value]="null">From the customer</mat-option>
+                        <mat-option *ngFor="let c of currencies" [value]="c.id">{{c.name}}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>VAT Group</mat-label>
+                    <mat-select formControlName="vatGroupId">
+                        <mat-option [value]="null">From the customer</mat-option>
+                        <mat-option *ngFor="let g of vatGroups" [value]="g.id">{{g.name}}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Payment Type</mat-label>
+                    <mat-select formControlName="paymentTypeId">
+                        <mat-option [value]="null">From the customer</mat-option>
+                        <mat-option *ngFor="let p of paymentTypes" [value]="p.id">{{p.name}}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-44 w-full px-3">
+                    <mat-label>Due (days)</mat-label>
+                    <input matInput type="number" min="0" formControlName="dueDate">
+                    <mat-error>Can't be negative</mat-error>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-44 w-full px-3">
+                    <mat-label>Discount %</mat-label>
+                    <input matInput type="number" min="0" max="100" formControlName="discountPercent">
+                    <mat-error>Between 0 and 100</mat-error>
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-1/4 w-full px-3">
+                    <mat-label>Ship-to Address</mat-label>
+                    <input matInput formControlName="shipToAddress" maxlength="500" placeholder="From the customer">
+                </mat-form-field>
+                <mat-form-field appearance="outline" floatLabel="always" class="md:w-3/4 w-full px-3">
+                    <mat-label>Description</mat-label>
+                    <input matInput formControlName="description" maxlength="500">
+                </mat-form-field>
+            </div>
+
+            <!-- Lines -->
+            <div class="px-3 pb-2 pt-2 font-semibold text-lg">Lines</div>
+            <div formArrayName="lines" class="flex flex-col">
+                <div *ngFor="let row of lines.controls; let i = index" [formGroupName]="i" class="flex flex-col border-t pt-3">
+                    <div class="flex flex-col md:flex-row flex-wrap items-start">
+                        <div class="w-8 pt-4 px-1 text-secondary">{{i + 1}}</div>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-64 w-full px-1">
+                            <mat-label>Product</mat-label>
+                            <mat-select formControlName="itemKey" (selectionChange)="itemChanged(i, $event.value)">
+                                <mat-option *ngFor="let it of sellables" [value]="it.key">{{it.code}} - {{it.name}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-32 w-full px-1">
+                            <mat-label>Variant</mat-label>
+                            <mat-select formControlName="itemVariantId">
+                                <mat-option [value]="null">-</mat-option>
+                                <mat-option *ngFor="let v of variantsOf(i)" [value]="v.itemVariantId">{{v.sku}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-28 w-full px-1">
+                            <mat-label>Quantity</mat-label>
+                            <input matInput type="number" min="0" formControlName="quantity">
+                            <mat-error>Can't be negative</mat-error>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-40 w-full px-1">
+                            <mat-label>Unit</mat-label>
+                            <mat-select formControlName="unitId">
+                                <mat-option *ngFor="let u of unitsOf(i)" [value]="u.unitId">{{u.unitName}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-28 w-full px-1">
+                            <mat-label>Unit Price</mat-label>
+                            <input matInput type="number" min="0" formControlName="unitPrice">
+                            <mat-error>Can't be negative</mat-error>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-24 w-full px-1">
+                            <mat-label>Discount %</mat-label>
+                            <input matInput type="number" min="0" max="100" formControlName="discountPercent" placeholder="Order's">
+                            <mat-error>0 - 100</mat-error>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-48 w-full px-1">
+                            <mat-label>VAT Product Group</mat-label>
+                            <mat-select formControlName="vatProductGroupId">
+                                <mat-option *ngFor="let g of vatProductGroups" [value]="g.id">{{g.name}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <button *ngIf="isDraft" mat-icon-button type="button" class="mt-3" matTooltip="Remove line" (click)="removeLine(i)">
+                            <mat-icon [svgIcon]="'heroicons_outline:trash'"></mat-icon>
+                        </button>
+                    </div>
+                    <div class="flex flex-col md:flex-row flex-wrap items-start md:pl-8">
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-48 w-full px-1">
+                            <mat-label>Ship From</mat-label>
+                            <mat-select formControlName="warehouseId">
+                                <mat-option [value]="null">Order's warehouse</mat-option>
+                                <mat-option *ngFor="let w of warehouses" [value]="w.warehouseId">{{w.warehouseName}}</mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:w-40 w-full px-1">
+                            <mat-label>Requested Delivery</mat-label>
+                            <input matInput type="date" formControlName="requestedDeliveryDate">
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" floatLabel="always" class="md:flex-1 w-full px-1">
+                            <mat-label>Note</mat-label>
+                            <input matInput formControlName="description" maxlength="200">
+                        </mat-form-field>
+                        <div *ngIf="storedLine(i) as s" class="flex flex-row flex-wrap gap-4 px-2 pt-4 text-secondary text-sm">
+                            <span>VAT {{s.vatPercent != null ? (s.vatPercent | number:'1.0-2') + '%' : '-'}}</span>
+                            <span>Amount <b class="text-default">{{s.lineAmount | number:'1.2-2'}}</b></span>
+                            <span *ngIf="!isDraft">Shipped {{s.quantityShipped | number:'1.0-6'}} / Invoiced {{s.quantityInvoiced | number:'1.0-6'}}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div *ngIf="isDraft" class="px-3 py-2">
+                <button mat-stroked-button type="button" (click)="addLine()">
+                    <mat-icon [svgIcon]="'heroicons_outline:plus'"></mat-icon>
+                    <span class="ml-2">Add line</span>
+                </button>
+            </div>
+
+            <!-- Totals (calculated by the server on save) -->
+            <div *ngIf="order.salesOrderId" class="flex flex-col items-end px-3 pt-4 border-t mt-2">
+                <div class="grid grid-cols-2 gap-x-8 gap-y-1 text-right">
+                    <span class="text-secondary">Sub total</span><span>{{order.subTotal | number:'1.2-2'}}</span>
+                    <span class="text-secondary">Discount</span><span>- {{order.discountAmount | number:'1.2-2'}}</span>
+                    <span class="text-secondary">VAT</span><span>{{order.vatAmount | number:'1.2-2'}}</span>
+                    <span class="font-semibold">Total {{order.currencyName}}</span><span class="font-semibold">{{order.totalAmount | number:'1.2-2'}}</span>
+                </div>
+                <div *ngIf="isDraft" class="text-secondary text-sm mt-1">Amounts are recalculated each time you save.</div>
+            </div>
+
+            <!-- What the sales manager will see -->
+            <div *ngIf="order.approvalNotes?.length" class="mx-3 mt-4 p-3 rounded border border-amber-400 bg-amber-50 dark:bg-transparent">
+                <div class="font-semibold mb-1">The sales manager will be warned:</div>
+                <div *ngFor="let note of order.approvalNotes" class="flex items-start">
+                    <mat-icon class="icon-size-4 mr-1 mt-0.5 text-amber-600" [svgIcon]="'heroicons_solid:exclamation'"></mat-icon>
+                    <span>{{note}}</span>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="w-full mt-6 flex items-center justify-center gap-3">
+                <button *ngIf="isDraft" mat-stroked-button type="button" [disabled]="actionDisable" (click)="save()">Save Draft</button>
+                <button *ngIf="isDraft" mat-flat-button color="primary" type="button" [disabled]="actionDisable" (click)="submit()">Submit for Approval</button>
+                <button *ngIf="isPending" mat-stroked-button type="button" [disabled]="actionDisable" (click)="withdraw()">Withdraw</button>
+                <button *ngIf="id > 0 && (isDraft || isPending)" mat-stroked-button color="warn" type="button" [disabled]="actionDisable"
+                    (click)="cancelOrder()">Cancel Order</button>
+            </div>
+            <div class="flex items-center flex-wrap content-center w-full py-2">
+                <div class="w-auto h-auto min-h-15 m-auto">
+                    <fuse-alert *ngIf="_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'successMessage'" [type]="'success'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                    <fuse-alert *ngIf="!_result.succeed" [appearance]="'soft'" [dismissible]="true" [dismissed]="true"
+                        [name]="'errorMessage'" [type]="'error'"><b>Result: </b> {{_result.message}}</fuse-alert>
+                </div>
+            </div>
+
+            <!-- Status history -->
+            <div *ngIf="history.length" class="px-3 pt-4 border-t mt-2">
+                <div class="font-semibold text-lg mb-2">History</div>
+                <div *ngFor="let h of history" class="flex flex-row flex-wrap gap-x-3 py-1 border-b last:border-b-0 text-sm">
+                    <span class="text-secondary w-36">{{h.changeDate | date:'yyyy/MM/dd HH:mm'}}</span>
+                    <span class="w-32 truncate">{{h.userName || '-'}}</span>
+                    <span class="w-72">{{h.fromStatusDescription ? h.fromStatusDescription + ' → ' : ''}}<b>{{h.toStatusDescription}}</b></span>
+                    <span class="flex-1 italic">{{h.reason}}</span>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,21 +1,22 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
-import { map, switchMap, tap } from 'rxjs/operators';
-import { CustomerType } from './customer-type.types';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { tap } from 'rxjs/operators';
+import { CustomerType, CustomerTypeList } from './customer-type.types';
 import { ApiHelperService } from '../../../../../environments/api-helper.service';
 
+/**
+ * Customer types over erp-be's plain REST API (no {succeed, data} envelope): lists come back as
+ * {customerTypes, page}, a saved/loaded type as itself, failures as HTTP errors with an RFC 7807 `detail`.
+ */
 @Injectable({
     providedIn: 'root'
 })
 export class CustomerTypeService {
 
-
     private url: string = 'configuration/customer/customerType/';
     private _customerTypes: BehaviorSubject<CustomerType[] | null> = new BehaviorSubject(null);
-    /**
-     * Constructor
-     */
+
     constructor(private _httpClient: HttpClient) {
     }
 
@@ -23,76 +24,51 @@ export class CustomerTypeService {
     // @ Accessors
     // -----------------------------------------------------------------------------------------------------
 
-
     get customerTypes$(): Observable<CustomerType[]> {
         return this._customerTypes.asObservable();
     }
 
     disposeCustomerTypes$() {
         this._customerTypes.next([]);
-        //  this._expenses.complete();
     }
-
- 
 
     // -----------------------------------------------------------------------------------------------------
     // @ Public methods
     // -----------------------------------------------------------------------------------------------------
 
-    getCustomerTypes(CustomerTypeInfo: any):
-        Observable<any> {
-        return this._httpClient.post<{ customerTypes: CustomerType[] }>(ApiHelperService.BASE_URL + this.url + 'findByObj', CustomerTypeInfo).pipe(
-            tap((response) => {
-                this._customerTypes.next(response.data);
-            })
+    getCustomerTypes(customerTypeInfo: any): Observable<CustomerTypeList> {
+        return this._httpClient.post<CustomerTypeList>(ApiHelperService.BASE_URL + this.url + 'findByObj', customerTypeInfo).pipe(
+            tap((list) => this._customerTypes.next(list.customerTypes))
         );
     }
 
-    getCustomerType(id: number): any {
-        return this._httpClient.get(ApiHelperService.BASE_URL + this.url + id).pipe(
-            map((customerType) => {
-                return customerType;
-            }),
-            switchMap((customerType) => {
-
-                if (!customerType) {
-                    return throwError('Could not found course with id of ' + id + '!');
-                }
-                console.log(this._customerTypes.value);
-                return of(customerType);
-            })
-        );
+    /** The customer type; 404 is a real HTTP error. */
+    getCustomerType(id: number): Observable<CustomerType> {
+        return this._httpClient.get<CustomerType>(ApiHelperService.BASE_URL + this.url + id);
     }
-    getCustomerTypeInOnInit(customerTypeInfo: any):
-        Observable<any> {
-        return this._httpClient.post<{ customerTypes: CustomerType[] }>(ApiHelperService.BASE_URL + this.url + 'findByObj', customerTypeInfo).pipe(
-            tap((response) => {
-                this._customerTypes.next(response.data);
-            })
+
+    getCustomerTypeInOnInit(customerTypeInfo: any): Observable<CustomerTypeList> {
+        return this._httpClient.post<CustomerTypeList>(ApiHelperService.BASE_URL + this.url + 'findByObjInOnInit', customerTypeInfo).pipe(
+            tap((list) => this._customerTypes.next(list.customerTypes))
         );
     }
 
-  
-    create(customerType: CustomerType): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'create', customerType).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
-    }
-    edit(customerType: CustomerType): any {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'edit', customerType).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
+    /** 201 with the stored type; a failure (duplicate code/name, ...) is an HTTP error with a `detail`. */
+    create(customerType: CustomerType): Observable<CustomerType> {
+        return this._httpClient.post<CustomerType>(ApiHelperService.BASE_URL + this.url + 'create', customerType);
     }
 
-    statusEdit(customerType: any ) {
-        return this._httpClient.post(ApiHelperService.BASE_URL + this.url + 'edit', customerType).pipe(
-            tap((response: any) => {
-                return response;
-            })
-        );
+    edit(customerType: CustomerType): Observable<CustomerType> {
+        return this._httpClient.post<CustomerType>(ApiHelperService.BASE_URL + this.url + 'edit', customerType);
+    }
+
+    statusEdit(customerType: any): Observable<CustomerType> {
+        return this._httpClient.post<CustomerType>(ApiHelperService.BASE_URL + this.url + 'edit', customerType);
+    }
+
+    /** The readable text of a failed call - the RFC 7807 `detail`, or null when there is none. */
+    static errorDetail(error: any): string | null {
+        const detail = error && error.error && error.error.detail;
+        return typeof detail === 'string' && detail ? detail : null;
     }
 }

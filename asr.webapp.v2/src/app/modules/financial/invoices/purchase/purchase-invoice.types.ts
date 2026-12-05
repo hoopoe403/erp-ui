@@ -84,7 +84,7 @@ export class PurchaseInvoiceDetail extends BaseModel {
     page: Paging;
 
     // --- New fields (UI-only for now, no backend column yet — see CLAUDE.md / plan) ---
-    // GL = G/L account, FA = fixed asset, IT = item - a goods, labelled "Raw Material" in the UI.
+    // GL = G/L account, FA = fixed asset, IT = item - a goods, labelled "Item" in the UI.
     lineType: 'GL' | 'FA' | 'IT';
     accountId: number | null;
     accountCode: string;

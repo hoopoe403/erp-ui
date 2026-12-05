@@ -120,18 +120,25 @@ export class CustomerTypeListComponent implements OnInit, OnDestroy {
         this.service.disposeCustomerTypes$();
 
     }
+    // erp-be returns {customerTypes, page} directly now (no {succeed, data} envelope)
     private setForkJoinValues(values: Array<any>): void {
-        this.customerTypes = values[0].data;
+        this.customerTypes = (values[0] && values[0].customerTypes) || [];
         this._changeDetectorRef.markForCheck();
         this.cdr.detectChanges();
     }
     private loadData(): void {
         forkJoin(
             this.getCustomerTypesOnInit(),
-        ).subscribe(res => {
-            this.setForkJoinValues(res);
-            this.isLoading = false;
-            this.cdr.detectChanges();
+        ).subscribe({
+            next: res => {
+                this.setForkJoinValues(res);
+                this.isLoading = false;
+                this.cdr.detectChanges();
+            },
+            error: () => {
+                this.isLoading = false;
+                this.cdr.detectChanges();
+            }
         });
     }
 
@@ -145,11 +152,17 @@ export class CustomerTypeListComponent implements OnInit, OnDestroy {
         this.service
             .getCustomerTypes(customerTypeInfo)
             .pipe(takeUntil(this._unsubscribeAll))
-            .subscribe((customerTypes: any) => {
-                this.customerTypes = customerTypes.data;
-                this.isLoading = false;
-                this._changeDetectorRef.markForCheck();
-                this.cdr.detectChanges();
+            .subscribe({
+                next: (list: any) => {
+                    this.customerTypes = (list && list.customerTypes) || [];
+                    this.isLoading = false;
+                    this._changeDetectorRef.markForCheck();
+                    this.cdr.detectChanges();
+                },
+                error: () => {
+                    this.isLoading = false;
+                    this.cdr.detectChanges();
+                }
             });
     }
 

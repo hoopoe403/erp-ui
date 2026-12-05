@@ -37,7 +37,22 @@
 
     <!-- Splash screen -->
     <fuse-splash-screen>
-        <img src="assets/images/logo/logo.svg" alt="Arian System Ro">
+        <img id="splash-logo" src="assets/images/logo/logo.svg" alt="Logo">
+        <script>
+            // The company logo, as AppLogoService remembered it on the last visit (before Angular starts);
+            // the default logo when there is none or it fails to load.
+            (function () {
+                try {
+                    var url = localStorage.getItem('appLogoUrl');
+                    var img = document.getElementById('splash-logo');
+                    if (url && /^https?:\/\//.test(url)) {
+                        img.onerror = function () { img.onerror = null; img.className = ''; img.src = 'assets/images/logo/logo.svg'; };
+                        img.className = 'company-logo';
+                        img.src = url;
+                    }
+                } catch (e) { }
+            })();
+        </script>
         <div class="spinner">
             <div class="bounce1"></div>
             <div class="bounce2"></div>

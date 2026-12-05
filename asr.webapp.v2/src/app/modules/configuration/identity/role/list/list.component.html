@@ -136,22 +136,12 @@
             {{selectedRole.roleCode}}-{{selectedRole.roleName}}
         </h4>
         <div class="flex flex-col mb-1">
-            <span class="text-gray-400 text-sm">Creator Role Name</span>
-            <p>{{ selectedRole.registerUserName }}</p>
-        </div>
-        <div class="flex flex-col mb-1">
-            <span class="text-gray-400 text-sm">Creator IP</span>
-            <p class="text-gray-900">{{ selectedRole.clientIP }}</p>
+            <span class="text-gray-400 text-sm">Last Changed By</span>
+            <p>{{ selectedRole.userFullName }}</p>
         </div>
         <div class="flex flex-col mb-1">
             <span class="text-gray-400 text-sm">Update Date & time</span>
-            <p class="text-gray-900">
-                {{
-                selectedRole.localChangeDate +
-                " " +
-                selectedRole.localChangeTime
-                }}
-            </p>
+            <p class="text-gray-900">{{ selectedRole.changeDate | date:'yyyy/MM/dd HH:mm' }}</p>
         </div>
     </div>
 </mat-menu>

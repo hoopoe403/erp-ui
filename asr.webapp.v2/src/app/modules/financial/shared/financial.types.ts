@@ -54,10 +54,10 @@ export class AuthorizedPaymentParty {
     recipientTypeIdList: Array<number>;
 
 }
-export class SettlementType {
-    settlementTypeId: number;
-    settlementTypeCode: string;
-    settlementTypeName: string;
+export class ClosingMethod {
+    closingMethodId: number;
+    closingMethodCode: string;
+    closingMethodName: string;
     status: number;
     statusDescription: string;
 

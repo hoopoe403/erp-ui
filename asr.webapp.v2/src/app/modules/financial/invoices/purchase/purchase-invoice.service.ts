@@ -148,7 +148,7 @@ export class PurchaseInvoiceService {
         return this._httpClient.get<any[]>(ApiHelperService.BASE_URL + this.url + 'drp/statuses');
     }
 
-    /** Goods (id/code/name only) for an item line's "Raw Material" picker. */
+    /** Goods (id/code/name only) for an item line's "Item" picker. */
     getGoods(): Observable<any[]> {
         return this._httpClient.get<any[]>(ApiHelperService.BASE_URL + this.url + 'drp/goods');
     }
