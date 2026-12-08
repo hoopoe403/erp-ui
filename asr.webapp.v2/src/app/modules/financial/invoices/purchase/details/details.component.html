@@ -206,7 +206,7 @@
 
                         <!-- Only users with the Purchase Invoice approver role (PI_REVIEWER). -->
                         <app-lookup-select formControlName="reviewedByUserId" [options]="reviewers" idKey="userId"
-                            [codeKey]="null" nameKey="fullName" label="Approver" placeholder="Search approver..."
+                            codeKey="userName" nameKey="fullName" label="Approver" placeholder="Search approver..."
                             (optionSelected)="onReviewerSelected($event)">
                         </app-lookup-select>
 
