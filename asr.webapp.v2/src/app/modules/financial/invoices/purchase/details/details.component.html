@@ -12,11 +12,11 @@
                     <div class="flex items-center whitespace-nowrap">
                         <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'">
                         </mat-icon>
-                        <a *ngIf="pageType==='new'" [routerLink]="['../list']" style="cursor: pointer;"
+                        <a *ngIf="pageType==='new'" [routerLink]="['/invoice/list']" style="cursor: pointer;"
                             class="whitespace-nowrap text-primary-500">Purchase Invoices</a>
-                        <a *ngIf="pageType==='edit' && !isInPostedList" [routerLink]="['../../list']" style="cursor: pointer;"
+                        <a *ngIf="pageType==='edit' && !isInPostedList" [routerLink]="['/invoice/list']" style="cursor: pointer;"
                             class="whitespace-nowrap text-primary-500">Purchase Invoices</a>
-                        <a *ngIf="pageType==='edit' && isInPostedList" [routerLink]="['../../posted']" style="cursor: pointer;"
+                        <a *ngIf="pageType==='edit' && isInPostedList" [routerLink]="['/invoice/posted']" style="cursor: pointer;"
                             class="whitespace-nowrap text-primary-500">Posted Invoices</a>
                         <mat-icon class="icon-size-5 text-secondary" [svgIcon]="'heroicons_solid:chevron-right'">
                         </mat-icon>

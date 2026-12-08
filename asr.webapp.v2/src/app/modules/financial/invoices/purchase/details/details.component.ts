@@ -426,7 +426,7 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
         this.checkAutoCreateDraft();
     }
 
-    /** erp-be currencies have a code but no separate abbreviation - the code is shown as one. */
+    /** The option's code is the abbreviation (see CurrencyLookupService). */
     private _applyCurrency(currency: CurrencyOption | null): void {
         this.invoiceInfo.currencyId = currency ? currency.currencyId : null;
         this.invoiceInfo.currencyName = currency ? currency.currencyName : null;
@@ -766,7 +766,10 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
     // @ Header fields
     // -----------------------------------------------------------------------------------------------------
 
+    /** Both alerts show `_result.message`, so the other one is hidden - else a success alert still
+     *  open from an earlier save would show the new error text in green. */
     private showAlert(name: string): void {
+        this._fuseAlertService.dismiss(name === 'successMessage' ? 'errorMessage' : 'successMessage');
         this._fuseAlertService.show(name);
     }
 
@@ -969,6 +972,7 @@ export class PurchaseInvoiceDetailsComponent implements OnInit, OnDestroy {
         this._createInvoice().subscribe({
             next: () => {
                 this.isLoading = false;
+                this.actionDisable = false;
                 this._result.succeed = true;
                 this._result.message = SAVE_SUCCEEDED_MESSAGE;
                 this.frmInvoice.markAsPristine();
